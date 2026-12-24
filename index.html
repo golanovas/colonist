@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Боль Серёги">
 <meta name="theme-color" content="#0f2a40">
 <title>Боль Серёги</title>
@@ -469,7 +469,7 @@ function fitBanner(){
   }catch(e){}
   document.documentElement.style.setProperty('--bb',Math.round(hmax+PADB)+'px');
 }
-function padB(d){PADB=Math.max(0,Math.min(200,PADB+d*20));lsSet('bs_pad',String(PADB));fitBanner();render();}
+function padB(d){PADB=Math.max(-30,Math.min(200,PADB+d*10));lsSet('bs_pad',String(PADB));fitBanner();render();}
 
 /* ---------- звук ---------- */
 let AC=null,MUTE=ls('bs_mute')==='1';
@@ -1723,7 +1723,7 @@ function helpHTML(m){
   h+='<p>Обмен: предложение видят все, согласившихся тоже. Предложивший выбирает, с кем меняться. Отказались все — окно закрывается.</p>';
   h+='<p>Карты развития: одна за ход, купленную — со следующего хода. Гоплита можно сыграть и до броска.</p>';
   h+='<h3>Настройки</h3><div class="row">'+btn('Звук: '+(MUTE?'выкл':'вкл'),'toggleMute()',1)+btn('Живое море: '+(SEAON?'вкл':'выкл'),'toggleSea()',1)+'</div>';
-  h+='<div class="row">'+btn('Низ ниже','padB(-1)',PADB>0)+btn('Отступ: '+PADB,'padB(0)',0)+btn('Низ выше','padB(1)',PADB<200)+'</div>';
+  h+='<div class="row">'+btn('Низ ниже','padB(-1)',PADB>-30)+btn('Отступ: '+PADB,'padB(0)',0)+btn('Низ выше','padB(1)',PADB<200)+'</div>';
   if(net.mode==='host'&&G.phase!=='over')h+='<div class="row">'+btn('Сходить за зависшего игрока','hostSkip()',G.cur!==0||G.phase==='discard')+'</div>';
   h+='<div class="row">'+btn('Выйти из игры','quit()',1)+'</div>';
   return h;
@@ -2098,6 +2098,14 @@ helpHTML=function(m){
 };
 const menuHTML0=menuHTML;
 menuHTML=function(){return menuHTML0().replace('версия 7','версия 8');};
+/* ---------- номер версии в меню ---------- */
+const GAMEVER='0.10';
+const menuHTML1=menuHTML;
+menuHTML=function(){
+  const h=menuHTML1().replace(/<br>версия \d+/,'');
+  if(ui.menu!=='main')return h;
+  return h.replace(/<\/div>$/,'<div style="font-size:10.5px;color:#7f95aa">версия '+GAMEVER+' (в бета-тесте)</div></div>');
+};
 /* ---------- запуск ---------- */
 try{mkDecor();}catch(e){}
 fitBanner();
