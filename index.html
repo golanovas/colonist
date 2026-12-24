@@ -677,7 +677,7 @@ function genMap(mi){
   const L=idx.filter(i=>land[i]),ln=i=>H[i].nb.filter(j=>land[j]).length;
   const lc=split(i=>land[i]);let main=0;
   lc.size.forEach((n,id)=>{if(n>lc.size[main])main=id;});
-  const isMain=i=>lc.c[i]===main;
+  const bigL=id=>id===main||lc.size[id]>=8,isMain=i=>bigL(lc.c[i]);
   let dc=L.filter(i=>isMain(i)&&ln(i)>=4);if(!dc.length)dc=L;
   const desert=dc[Math.floor(Math.random()*dc.length)],cells=L.filter(i=>i!==desert);
   /* ресурсы: 7 пшеницы, 7 овец, 7 дерева, 6 кирпича, 6 камня */
@@ -734,7 +734,7 @@ function genMap(mi){
     if(fn(l[0],w))o.push({e:ei,h:l[0]});});return o;};
   const top1=(list,sc)=>{let b=null,bs=-1e9;list.forEach(c=>{if(!free(c))return;const v=sc(c,markOf(c.e,c.h));if(v>bs){bs=v;b=c;}});return b;};
   for(let id=0;id<lc.n;id++){
-    if(id===main)continue;
+    if(bigL(id))continue;
     const c=top1(coast(h=>lc.c[h]===id),(q,m)=>{
       let d=1e9;L.forEach(j=>{if(j!==q.h)d=Math.min(d,Math.hypot(m[0]-H[j].cx,m[1]-H[j].cy));});
       return Math.min(d,400-Math.abs(m[0]),380-Math.abs(m[1]))+Math.min(gap(m),60)+Math.random()*8;
@@ -1988,7 +1988,116 @@ function render(){
   if(fx.flt&&!fx.win){setTimeout(SFX.fanfare,bdl);banner('Самое сильное войско у '+G.players[G.fleet].name,PC[G.fleet],bdl);}
   if(fx.win){SFX.win();confetti();victoryFx(G.players[G.winner].name,PC[G.winner]);}
 }
+/* ---------- версия 8: новые карты и мосты ---------- */
+MAPS.splice(0,MAPS.length,
+ {n:'Близнецы',r:['.##..','.###..','.###.#.','.###.##.','.###.###.','.##.###.','.#.###.','..###.','..##.']},
+ {n:'Стикс',r:['#...#','..##.#','.####..','.######.','.#....##.','######..','.####.#','.##..#','...##']},
+ {n:'Триада',r:['..##.','..###.','.#.####','.##.###.','.###.....','###.####','.#.###.','#.###.','...#.']},
+ {n:'Атлантида',r:['##...','...##.','.#####.','###...##','.##.##.#.','.##.#.##','.##..##','..###.','#.##.']},
+ {n:'Киклады',r:['##.##','##.##.','......#','#.####.#','#.#####.#','..####.#','.......','.##.##','.#.##']},
+ {n:'Меандр',r:['.#..#','.###.#','.####..','.#...##.','.#######.','.##...##','..####.','#.###.','#..#.']},
+ {n:'Пелопоннес',r:['.....','.###.#','.####..','.#####..','.##.##.##','.##.#.##','.###.##','..#.##','#..#.']}
+);
+COST.bridge={b:2,t:2};
+CD.routes='2 дороги бесплатно (мосты не входят)';
+(function(){
+  const s=document.createElement('style');
+  s.textContent='.bgrid .bbtn:last-child{grid-column:1/-1;min-height:52px}';
+  document.head.appendChild(s);
+})();
 
+/* к какому куску суши относится клетка */
+let LANDC={id:null,c:null};
+function landComp(){
+  if(LANDC.id===G.id)return LANDC.c;
+  const c={};let n=0;
+  B.hexes.forEach((_,i)=>{
+    if(!isLand(i)||c[i]!==undefined)return;
+    const id=n++,st=[i];c[i]=id;
+    while(st.length){B.hexes[st.pop()].nb.forEach(j=>{if(isLand(j)&&c[j]===undefined){c[j]=id;st.push(j);}});}
+  });
+  LANDC={id:G.id,c:c};return c;
+}
+function vComp(v){const h=B.verts[v].hs.filter(z=>isLand(z))[0];return h===undefined?-1:landComp()[h];}
+/* мост: ребро целиком над водой, а его концы стоят на РАЗНЫХ кусках суши */
+function isBridge(ei){
+  if(eLand(ei))return false;
+  const a=vComp(B.edges[ei].a),b=vComp(B.edges[ei].b);
+  return a>=0&&b>=0&&(a!==b||B.edges[ei].hs.every(h=>G.hr[h]==='L'));
+}
+/* только как продолжение своей дороги и не через чужую постройку */
+function brOk(ei,p){
+  if(G.eo[ei]>=0||!isBridge(ei))return false;
+  return [B.edges[ei].a,B.edges[ei].b].some(v=>vLinked(v,p)&&(G.vo[v]<0||G.vo[v]===p));
+}
+function tapB(i){act({t:'bridge',e:i});}
+
+const pcsLeft0=pcsLeft;
+pcsLeft=function(p,k){return pcsLeft0(p,k==='bridge'?'route':k);};
+
+const step0=step;
+step=function(p,a){
+  if(a.t!=='bridge'){step0(p,a);return;}
+  const P=G.players[p],e=a.e;
+  if(p!==G.cur||G.phase!=='main'||!B.edges[e]||!brOk(e,p)||!can(P,COST.bridge)||pcsLeft(p,'route')<=0)return;
+  pay(P,COST.bridge);G.eo[e]=p;ST(p,'roads');
+  log(P.name+' строит мост',p);
+};
+
+const BRI='<svg class="ic" viewBox="0 0 24 24"><path d="M2 8 H22 M4 8 V19 M20 8 V19 M4 19 Q12 6 20 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+let BRK={id:null,s:{}};
+/* настил из досок, перила цвета игрока, каменные опоры */
+function bridgeSVG(ei,col,isNew){
+  const e=B.edges[ei],a=B.verts[e.a],b=B.verts[e.b],deg=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+  let planks='';for(let x=-19;x<=19;x+=5.4)planks+='M'+f1(x)+' -3.8V3.8';
+  const pier=x=>'<rect x="'+(x-2.6)+'" y="-10" width="5.2" height="20" rx="1.4" fill="#cfc6b2" stroke="#0b1d2d" stroke-width="1.4"/>';
+  return '<g transform="translate('+f1((a.x+b.x)/2)+','+f1((a.y+b.y)/2)+') rotate('+f1(deg)+')"><g'+(isNew?' class="pop"':'')+'>'
+    +'<rect x="-22" y="-9" width="44" height="18" rx="6" fill="#04121e" opacity=".28"/>'+pier(-12)+pier(12)
+    +'<rect x="-25" y="-7" width="50" height="14" rx="2" fill="'+col+'" stroke="#0b1d2d" stroke-width="1.8"/>'
+    +'<rect x="-24" y="-3.8" width="48" height="7.6" fill="#cda56d" stroke="#0b1d2d" stroke-width=".8"/>'
+    +'<path d="'+planks+'" stroke="#6b4a28" stroke-width="1.2" fill="none"/></g></g>';
+}
+function bridgeUI(){
+  const m=me(),P=G.players[m],svg=$('bd');if(!P||!svg)return;
+  const layer=html=>{const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.innerHTML=html;return g;};
+  const known=BRK.id===G.id,seen={};let h='';
+  G.eo.forEach((o,i)=>{if(o<0||eLand(i))return;seen[i]=1;h+=bridgeSVG(i,PC[o],known&&!BRK.s[i]);});
+  BRK={id:G.id,s:seen};
+  if(h){
+    const g=layer(h),r=svg.querySelectorAll('line.r2'),last=r[r.length-1];
+    g.setAttribute('pointer-events','none');
+    if(last)last.parentNode.insertBefore(g,last.nextSibling);else svg.appendChild(g);
+  }
+  const mm=G.cur===m&&G.phase==='main',spots=[];
+  if(mm)B.edges.forEach((_,i)=>{if(brOk(i,m))spots.push(i);});
+  if(mm&&ui.mode==='bridge'){
+    svg.appendChild(layer(spots.map(i=>{
+      const e=B.edges[i],a=B.verts[e.a],b=B.verts[e.b],xy='x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'"';
+      return '<line '+xy+' class="ghost0"/><line '+xy+' class="ghost"/><line '+xy+' class="hit" onclick="tapB('+i+')"/>';
+    }).join('')));
+    const q=document.querySelector('#app .ask');
+    if(q)q.innerHTML=q.innerHTML.replace('undefined',spots.length?'выбери место для моста':'мостить больше негде');
+  }
+  const grid=document.querySelector('#app .bgrid');
+  if(ui.tab==='build'&&grid&&grid.children[0]){
+    const ok=mm&&spots.length>0&&can(P,COST.bridge)&&pcsLeft(m,'route')>0;
+    const note=mm&&!spots.length?'доведи дорогу до пролива':'тратит 1 дорогу из запаса';
+    grid.children[0].insertAdjacentHTML('afterend',btn('<span class="lb">'+BRI+'Мост</span>'+costH(COST.bridge,P)+'<span class="bl">'+note+'</span>',"setMode('bridge')",ok,'bbtn'));
+  }
+}
+const render0=render;
+render=function(){render0();if(G){try{bridgeUI();}catch(e){}}};
+
+const helpHTML0=helpHTML;
+helpHTML=function(m){
+  let h=helpHTML0(m);
+  const tag='<div class="cost">',k=h.indexOf(tag,h.indexOf(tag)+5);
+  const row=tag+'<span class="ci">'+BRI+'</span><b>Мост<small>соединяет две суши через воду, считается дорогой</small></b>'+costH(COST.bridge,null,1)+'</div>';
+  if(k>0)h=h.slice(0,k)+row+h.slice(k);
+  return h.replace('На остров дорогой не дойти — занять его можно лишь при расстановке.','На другую сушу ведут мосты: мост продолжает твою дорогу, стоит одним пролётом между двумя разными берегами и входит в длину дороги. Дальше от него можно строить обычные дороги.');
+};
+const menuHTML0=menuHTML;
+menuHTML=function(){return menuHTML0().replace('версия 7','версия 8');};
 /* ---------- запуск ---------- */
 try{mkDecor();}catch(e){}
 fitBanner();
