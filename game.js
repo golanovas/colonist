@@ -8,7 +8,7 @@
 
 /* ====== СЮДА ВСТАВЬ АДРЕС СВОЕЙ БАЗЫ FIREBASE (между кавычками) ====== */
 const DB_URL='https://painofsergey-default-rtdb.europe-west1.firebasedatabase.app';
-const VER='0.13';
+const VER='0.14';
 
 /* ===== 1. НАСТРОЙКИ ===== */
 const S=50,RAD=4,BANK=19,R=['w','s','b','t','r'];
@@ -481,7 +481,7 @@ const vLand=v=>B.verts[v].hs.some(isLand);
 const eLand=e=>B.edges[e].hs.some(isLand);
 const vFree=v=>G.vo[v]<0&&vLand(v)&&B.verts[v].es.every(ei=>G.vo[other(ei,v)]<0);
 const vLinked=(v,p)=>B.verts[v].es.some(ei=>G.eo[ei]===p);
-const bankLeft=r=>BANK-G.players.reduce((s,p)=>s+p.res[r],0);
+const bankLeft=r=>Math.max(0,(G.cap||BANK)-G.players.reduce((s,p)=>s+p.res[r],0));
 const isT=v=>!!(G.tm&&G.tm[v]);
 const myTemples=p=>Object.keys(G.tm||{}).map(Number).filter(v=>G.vo[v]===p);
 const boltsUsed=()=>G.bolts&&G.bolts.t===(G.turns||0)?G.bolts.n:0;

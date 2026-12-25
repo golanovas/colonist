@@ -365,3 +365,80 @@ button.big{font-size:16px;font-weight:700;min-height:48px;color:#2a1f05;backgrou
 #rot b{font:800 20px var(--ser);color:var(--gold)}
 #rot span{font-size:13px;color:var(--mut)}
 @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#rot{display:flex}}
+/* банк чуть ниже, чтобы цифры не попадали под размытый верх экрана */
+.bank{padding-top:14px}
+
+/* ===== дополнения ===== */
+.adh{font:700 12px var(--ser);color:var(--gold);letter-spacing:.5px;margin-top:4px;padding-top:6px;border-top:1px solid var(--ln)}
+.adn{display:block;font-weight:400;font-size:10.5px;color:var(--mut)}
+button.adb{width:auto;min-width:76px;padding:0 10px}
+button.adb.on{background:#1f7a45}
+
+/* значок события справа сверху и свечение поля */
+#evIco{position:absolute;right:2px;top:4px;width:46px;height:46px;min-height:46px;padding:4px;border-radius:14px;background:rgba(11,29,45,.92);border:2px solid var(--ec,#6f879c);z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#evIco svg{width:100%;height:100%}
+#evIco i{position:absolute;right:-5px;bottom:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--ec,#6f879c);color:#0b1d2d;font-size:11px;font-weight:800;line-height:18px;font-style:normal;text-align:center;padding:0 4px}
+#evIco.on{animation:evico 1.6s ease-in-out infinite alternate}
+#evIco.idle{width:34px;height:34px;min-height:34px;border-radius:11px;border-width:1px;opacity:.8;color:var(--mut)}
+@keyframes evico{from{box-shadow:0 0 0 0 var(--ec)}to{box-shadow:0 0 14px 2px var(--ec)}}
+#evTint{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;border-radius:12px;box-shadow:inset 0 0 44px 4px var(--ec);animation:evtint 2.6s ease-in-out infinite alternate}
+@keyframes evtint{from{opacity:.18}to{opacity:.5}}
+
+/* отметки на поле */
+.evdim{fill:#0b1d2d;opacity:.42}
+.evflame{transform-box:fill-box;transform-origin:50% 100%;animation:evflame .45s ease-in-out infinite alternate}
+@keyframes evflame{from{transform:scale(.92,1.08) skewX(-4deg)}to{transform:scale(1.06,.92) skewX(5deg)}}
+.evz{transform-box:fill-box;transform-origin:50% 90%;animation:evzin .45s cubic-bezier(.2,1.7,.4,1) both,evzw 1.3s .45s ease-in-out infinite alternate}
+@keyframes evzin{from{transform:translateY(22px) scale(.2);opacity:0}to{transform:none;opacity:1}}
+@keyframes evzw{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.evfl{fill:#5fc3f0;opacity:.28}
+.evwv{fill:none;stroke:#e9fbff;stroke-opacity:.7;stroke-width:2;stroke-linecap:round;animation:evwv 2.2s ease-in-out infinite alternate}
+@keyframes evwv{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+.evpr{fill:#0b0d12;opacity:.82}
+.evsk{font-size:20px;fill:#f1ede2}
+
+/* карточка «событие началось» */
+.evc{position:absolute;left:0;right:0;top:calc(8px + env(safe-area-inset-top));display:flex;justify-content:center;pointer-events:none;animation:evcin .5s cubic-bezier(.2,1.5,.4,1) both}
+.evc.out{animation:evcout .32s ease-in both}
+@keyframes evcin{from{opacity:0;transform:translateY(-40px) scale(.7)}to{opacity:1;transform:none}}
+@keyframes evcout{to{opacity:0;transform:translateY(-30px) scale(.85)}}
+.evcb{pointer-events:auto;width:min(88vw,330px);background:linear-gradient(180deg,rgba(11,29,45,.98),rgba(8,22,34,.98));border:2px solid var(--ec);border-radius:18px;padding:10px 14px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;box-shadow:0 0 34px -4px var(--ec),0 14px 40px rgba(0,0,0,.6)}
+.evcb small{font:700 10.5px var(--ser);letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
+.evcb b{font:800 21px var(--ser);color:var(--ec);letter-spacing:.6px}
+.evcb span{font-size:12.5px;color:var(--ink)}
+.evci{width:74px;height:74px;transform-origin:center}
+
+/* у каждого события своя анимация значка */
+.eva-flip{animation:evaflip 1.6s ease-in-out infinite}
+@keyframes evaflip{0%,20%{transform:rotate(0)}50%,70%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
+.eva-zap{animation:evazap 1s linear infinite}
+@keyframes evazap{0%,58%{filter:none;transform:none}64%{filter:brightness(2.3);transform:scale(1.1)}72%{filter:none;transform:none}80%{filter:brightness(1.8)}90%,100%{filter:none}}
+.eva-droop{animation:evadroop 2s ease-in-out infinite alternate}
+@keyframes evadroop{from{transform:rotate(-6deg)}to{transform:rotate(7deg) translateY(2px)}}
+.eva-tipsy{animation:evatipsy 1.1s ease-in-out infinite alternate}
+@keyframes evatipsy{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.eva-flick{transform-origin:50% 100%;animation:evflame .4s ease-in-out infinite alternate}
+.eva-wave{animation:evawave 1s ease-in-out infinite alternate}
+@keyframes evawave{from{transform:skewY(-5deg)}to{transform:skewY(5deg)}}
+.eva-drop{animation:evadrop 1.2s ease-in-out infinite}
+@keyframes evadrop{0%,100%{transform:none}20%{transform:translateY(-6px) rotate(-5deg)}40%{transform:translateY(0) rotate(4deg)}55%{transform:rotate(-3deg)}70%{transform:none}}
+.eva-lurch{animation:evalurch 1.4s ease-in-out infinite}
+@keyframes evalurch{0%,100%{transform:translateX(-6px) rotate(-8deg)}50%{transform:translateX(6px) rotate(8deg)}}
+.eva-rise{animation:evarise 1.5s ease-in-out infinite alternate}
+@keyframes evarise{from{transform:translateY(4px)}to{transform:translateY(-4px)}}
+
+/* окно с описанием события */
+.evs{text-align:center}
+.evs .evci{margin:4px auto 0;display:block}
+.evs h3{font-size:20px;margin:4px 0 2px}
+.evpo{font:italic 14.5px/1.5 var(--ser);color:var(--ink);white-space:pre-line;margin:8px 0 10px;padding:8px 10px;border-left:3px solid var(--ec);background:rgba(255,255,255,.04);border-radius:0 10px 10px 0;text-align:left}
+.evru{text-align:left;font-size:13px;margin:0;padding-left:18px}
+.evru li{margin:4px 0}
+.evtm{font-size:12px;color:var(--mut);margin-top:8px}
+.evli{width:26px;height:26px}
+/* значок события + подпись «до какого хода» */
+#evBox{position:absolute;right:2px;top:4px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#evIco{position:relative;right:auto;top:auto}
+#evLbl{font-size:10.5px;font-weight:700;color:var(--ink);background:rgba(11,29,45,.88);border:1px solid var(--ec,rgba(255,255,255,.22));border-radius:8px;padding:2px 7px;white-space:nowrap}
+.eva-fade{animation:evafade 1.4s ease-in-out infinite}
+@keyframes evafade{0%,100%{opacity:1;transform:none}50%{opacity:.35;transform:scale(.88) translateY(3px)}}
