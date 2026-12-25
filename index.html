@@ -2099,7 +2099,7 @@ helpHTML=function(m){
 const menuHTML0=menuHTML;
 menuHTML=function(){return menuHTML0().replace('версия 7','версия 8');};
 /* ---------- номер версии в меню ---------- */
-const GAMEVER='0.11';
+const GAMEVER='0.12';
 const menuHTML1=menuHTML;
 menuHTML=function(){
   const h=menuHTML1().replace(/<br>версия \d+/,'');
@@ -2294,6 +2294,60 @@ statsHTML=function(){
   G.players.forEach((p,i)=>{const v=G.st&&G.st.p[i]?G.st.p[i].bolts||0:0;if(v>bv){bv=v;b=i;}});
   return statsHTML1().replace('<h3>Награды</h3>','<h3>Награды</h3><div class="aw"><span>Гнев Зевса (больше всех молний)</span>'+(b<0?'—':'<b style="color:'+PC[b]+'">'+esc(G.players[b].name)+'</b> · '+bv)+'</div>');
 };
+/* ---------- обмен с банком сразу несколькими ресурсами ---------- */
+/* каждый ресурс отдаётся порциями по своему курсу, за каждую порцию банк даёт 1 любой */
+function bankDeal(p,give,get){
+  let n=0;const bad=[];
+  R.forEach(r=>{
+    const g=give[r]||0;if(!g)return;
+    const k=rate(p,r);if(g%k)bad.push(r);
+    n+=Math.floor(g/k);
+  });
+  const want=sumR(get),none=R.filter(r=>(get[r]||0)>bankLeft(r)),same=R.some(r=>give[r]>0&&get[r]>0);
+  return {n:n,want:want,bad:bad,none:none,ok:n>0&&n===want&&!bad.length&&!none.length&&!same};
+}
+const step2=step;
+step=function(p,a){
+  if(a.t!=='bankm'){step2(p,a);return;}
+  if(p!==G.cur||G.phase!=='main')return;
+  const P=G.players[p],g=clean(a.give),w=clean(a.get),d=bankDeal(p,g,w);
+  if(!d.ok||!can(P,g))return;
+  pay(P,g);R.forEach(r=>{P.res[r]+=w[r]||0;});
+  ST(p,'bank',d.n);
+  log(P.name+' меняет с банком '+fmtT(g)+' на '+fmtT(w),p);
+};
+trBank=function(){
+  const m=ui.modal;if(!m||m.type!=='trade')return;
+  ui.modal=null;act({t:'bankm',give:m.give,get:m.get});
+};
+function tradeUI(){
+  const md=ui.modal;if(!md||md.type!=='trade')return;
+  const m=me(),P=G.players[m],sh=document.querySelector('#app .modal .sheet');if(!P||!sh)return;
+  const d=bankDeal(m,md.give,md.get),rows=sh.querySelectorAll('.tcs');
+  /* кнопка «+4», «+3» или «+2»: сразу целая порция по твоему курсу */
+  if(rows[0])R.forEach((r,i)=>{
+    const c=rows[0].children[i];if(!c)return;
+    const k=rate(m,r),b=c.querySelectorAll('button'),last=b[b.length-1];
+    last.insertAdjacentHTML('beforebegin',btn('+'+k,"tr('give','"+r+"',"+k+")",md.give[r]+k<=P.res[r]));
+  });
+  const names=a=>a.map(r=>RN[r].toLowerCase()).join(', ');
+  let t='Банк: жми «+'+'», чтобы отдать сразу целую порцию';
+  if(d.bad.length)t='Банк берёт только ровными порциями: '+d.bad.map(r=>RN[r].toLowerCase()+' по '+rate(m,r)).join(', ');
+  else if(d.none.length)t='В банке не хватает: '+names(d.none);
+  else if(d.n>0&&d.want<d.n)t='Банк даст '+d.n+' на выбор, осталось выбрать: '+(d.n-d.want);
+  else if(d.n>0&&d.want>d.n)t='Банк даст только '+d.n+', выбрано '+d.want;
+  else if(d.ok)t='✔ Банк согласен';
+  const bb=sh.querySelector('[onclick="trBank()"]');
+  if(bb){
+    bb.disabled=!d.ok;bb.textContent='Обменять с банком'+(d.n>0?' ('+Math.min(d.want,d.n)+' из '+d.n+')':'');
+    bb.parentNode.insertAdjacentHTML('beforebegin','<div class="info" style="margin-bottom:6px;color:'+(d.ok?'#7ee29a':'#f2c14e')+'">'+t+'</div>');
+  }
+}
+const render2=render;
+render=function(){render2();if(G){try{tradeUI();}catch(e){}}};
+const helpHTML2=helpHTML;
+helpHTML=function(m){return helpHTML2(m).replace('Без порта — 4:1.','Без порта — 4:1. Можно менять несколько ресурсов за раз: каждый отдаётся порциями по своему курсу, за каждую порцию банк даёт 1 любой ресурс.');};
+
 /* ---------- запуск ---------- */
 try{mkDecor();}catch(e){}
 fitBanner();
