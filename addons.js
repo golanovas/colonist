@@ -563,7 +563,7 @@ render=function(){
 };
 render();
 /* ===== 7. КИДАЛКИ: в чате выбираешь снаряд, на карте — чужой дом. Раз в минуту, в любой момент ===== */
-const FUN=['💩','🍅','🥚','🌹'],FUN_CD=60000,FUNC={'💩':'#7a4a1e','🍅':'#d83a3f','🥚':'#ffd93d','🌹':'#ff7ac0'};
+const FUN=['💩','🍅','🥚','🌹'],FUN_CD=60000,FUNC={'💩':'#5c2f0c','🍅':'#ff2d2d','🥚':'#ffe600','🌹':'#ff3d9a'};
 let funAt=0,funPick=null,FUNP={id:null,n:0},FUNL=null,FUNH=null;
 function funStep(p,a){
   const P=G.players[p],to=B.verts[a.v]?G.vo[a.v]:-1,T=G.players[to];
@@ -598,14 +598,14 @@ function funHit(v){
 function funCancel(){funPick=null;render();}
 function funPlay(f){
   const V=B.verts[f.v];if(!V)return;
-  const own=[],col=FUNC[f.e]||'#fff',up=38;let ox=view.x,oy=view.y+VB.h/view.k/2;
+  const own=[],col=FUNC[f.e]||'#fff',up=5,ring=pcl(f.to);let ox=view.x,oy=view.y+VB.h/view.k/2;
   G.vo.forEach((o,v)=>{if(o===f.p)own.push(v);});
   if(own.length){const O=B.verts[own[f.n%own.length]];ox=O.x;oy=O.y;}
   let dr='';
-  for(let i=0;i<8;i++)dr+='<circle r="'+f1(1.6+Math.random()*1.8)+'" class="drp" style="fill:'+col+';--dl:.85s;--x:'+f1((i-3.5)*7)+'px;--y:'+f1(-(10+Math.random()*18))+'px"/>';
-  /* снаряд зависает над домом, чтобы цвет дома было видно */
-  fxAdd('<g transform="translate('+V.x+','+f1(V.y-up)+')"><circle r="10" class="shock" stroke="'+col+'" style="animation-delay:.85s"/>'+dr
-    +'<text class="fthr" y="9" style="--dx:'+f1(ox-V.x)+'px;--dy:'+f1(oy-V.y+up)+'px">'+f.e+'</text></g>',11500);
+  for(let i=0;i<10;i++)dr+='<circle r="'+f1(2.2+Math.random()*2.4)+'" class="drp" style="fill:'+col+';stroke:#0b1d2d;stroke-width:.9;--dl:.85s;--x:'+f1((i-4.5)*7)+'px;--y:'+f1(-(12+Math.random()*20))+'px"/>';
+  /* снаряд садится прямо на дом: белый кружок для контраста, кольцо — цвета хозяина дома */
+  fxAdd('<g transform="translate('+V.x+','+f1(V.y-up)+')"><circle r="12" class="shock" stroke="'+col+'" style="stroke-width:5;animation-delay:.85s"/>'+dr
+    +'<g class="fthr" style="--dx:'+f1(ox-V.x)+'px;--dy:'+f1(oy-V.y+up)+'px"><circle r="17.5" fill="#0b1d2d"/><circle r="15.5" fill="'+ring+'"/><circle r="12" fill="#fff"/><text y="8" style="font-size:22px">'+f.e+'</text></g></g>',11500);
   tone(520,.3,'sine',.04);tone(380,.3,'sine',.04,.3);
   if(f.e==='🌹'){tone(880,.2,'triangle',.06,.85);tone(1320,.3,'triangle',.05,1);}
   else{tone(110,.25,'sawtooth',.09,.85);tone(70,.3,'square',.06,.9);}
