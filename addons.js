@@ -48,9 +48,16 @@ evTurn=function(){evTurnA();adTurn();};
 
 /* ===== 2. ЗАЩИТА СЛАБЫХ ===== */
 const ANGEL='<ellipse cx="24" cy="7" rx="7" ry="2.4" fill="none" stroke="#f2c14e" stroke-width="2"/><path d="M17 20 Q4 12 5 30 Q11 27 17 30 Z" fill="#eaf4ff" stroke="#0b1d2d" stroke-width="1.6" stroke-linejoin="round"/><path d="M31 20 Q44 12 43 30 Q37 27 31 30 Z" fill="#eaf4ff" stroke="#0b1d2d" stroke-width="1.6" stroke-linejoin="round"/><circle cx="24" cy="15" r="5" fill="#e8c39e" stroke="#0b1d2d" stroke-width="1.6"/><path d="M17 22 Q24 19 31 22 L33 42 H15 Z" fill="#fbf7ec" stroke="#0b1d2d" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 26 L30 28.5 V34 Q30 38 24 40.5 Q18 38 18 34 V28.5 Z" fill="#7fb8ff" stroke="#0b1d2d" stroke-width="1.5" stroke-linejoin="round"/>';
+/* постройки + дороги игрока (включая то, что временно под водой) */
 function wkBuilds(i){
-  let b=0;G.vo.forEach(o=>{if(o===i)b++;});
-  const fs=evFs();if(fs)Object.keys(fs.v).forEach(v=>{if(fs.v[v][0]===i&&G.vo[v]<0)b++;});
+  let b=0;
+  G.vo.forEach(o=>{if(o===i)b++;});
+  G.eo.forEach(o=>{if(o===i)b++;});
+  const fs=evFs();
+  if(fs){
+    Object.keys(fs.v).forEach(v=>{if(fs.v[v][0]===i&&G.vo[v]<0)b++;});
+    Object.keys(fs.e).forEach(e=>{if(fs.e[e]===i&&G.eo[e]<0)b++;});
+  }
   return b;
 }
 /* самый слабый: меньше очков → меньше построек → меньше карт на руках → случайно (rnd) */
@@ -465,7 +472,7 @@ modalHTML=function(m,P){
     let h='<div class="modal mid" onclick="if(event.target===this)closeModal()"><div class="sheet evs" style="--ec:#9fd0ff"><div class="mea"></div><svg viewBox="0 0 48 48" class="evci eva-rise">'+ANGEL+'</svg><h3 style="color:#9fd0ff">Защита слабых</h3>'
       +'<div class="evpo">Кто отстал — тому Олимп пошлёт крылатого хранителя:\nон шепнёт костям число и сунет в руку малый дар.\nНе стыдись, что ты последний: и у слабого есть зрители,\nа удача любит тех, кому нужнее её жар.</div><ul class="evru">';
     if(W.who>=0)h+='<li><b style="color:'+pcl(W.who)+'">'+esc(G.players[W.who].name)+'</b> под защитой: в свой ближайший ход получит случайный ресурс и сам выберет число на кубиках.</li>';
-    else if(c>=0)h+='<li>Сейчас самый слабый — <b style="color:'+pcl(c)+'">'+esc(G.players[c].name)+'</b> (очков '+score(c,false)+', построек '+wkBuilds(c)+', карт '+tot(G.players[c])+'). До выбора всё ещё может поменяться.</li>';
+    else if(c>=0)h+='<li>Сейчас самый слабый — <b style="color:'+pcl(c)+'">'+esc(G.players[c].name)+'</b> (очков '+score(c,false)+', построек и дорог '+wkBuilds(c)+', карт '+tot(G.players[c])+'). До выбора всё ещё может поменяться.</li>';
     h+='<li>'+(W.who>=0?'Следующий выбор':'Окончательный выбор')+' — в начале хода <b>'+nt+'</b>'+(G.phase==='setup'?'':' (через '+hod(Math.max(1,nt-now))+')')+'.</li>'
       +'<li>Слабого определяют так: меньше открытых очков → меньше построек → меньше карт на руках → случайно.</li>'
       +'<li>Выбрать можно любое число от 2 до 12, в том числе семёрку. На выбор 20 секунд.</li></ul>';
