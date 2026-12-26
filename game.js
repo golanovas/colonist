@@ -8,7 +8,7 @@
 
 /* ====== СЮДА ВСТАВЬ АДРЕС СВОЕЙ БАЗЫ FIREBASE (между кавычками) ====== */
 const DB_URL='https://painofsergey-default-rtdb.europe-west1.firebasedatabase.app';
-const VER='0.15';
+const VER='0.16';
 
 /* ===== 1. НАСТРОЙКИ ===== */
 const S=50,RAD=4,BANK=19,R=['w','s','b','t','r'];
