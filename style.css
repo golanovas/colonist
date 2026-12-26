@@ -481,3 +481,6 @@ button.adb.on{background:#1f7a45}
 .udust{fill:#cbbf9f;opacity:0;transform-box:fill-box;transform-origin:center;animation:udust .9s .6s ease-out}
 @keyframes udust{0%{opacity:.8;transform:scale(.3)}100%{opacity:0;transform:scale(2.6) translateY(-6px)}}
 .ubolt{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;animation:zbo .65s linear both}
+/* шапка панели с крестиком всегда на виду */
+.phd{position:sticky;top:0;z-index:2;background:#081622;margin:-7px -8px 5px;padding:7px 8px 4px}
+.phd button{min-height:30px;width:40px;font-size:15px}
