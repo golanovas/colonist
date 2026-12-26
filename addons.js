@@ -163,6 +163,18 @@ function unBolt(p,a){
   unFx({t:'bolt',k:k,p:who,v:v});
   log(P.name+' приносит в жертву §s×2, молния испепеляет '+(k==='w'?'воина':'гонца')+' игрока '+G.players[who].name,p,1);
 }
+/* отпустить своего гонца или распустить воина: ресурсы не возвращаются, зато можно выслать нового */
+function unDrop(p,a){
+  const U=G.un,k=a.k==='w'?'w':'r';
+  if(!U||p!==G.cur||G.phase!=='main'||!(U[k][p]>=0))return;
+  const v=U[k][p];U[k][p]=-1;
+  unFx({t:'die',k:k,p:p,v:v,soft:1});
+  log(G.players[p].name+(k==='w'?' распускает воина':' отпускает гонца'),p);
+}
+function unQuit(k){
+  if(!confirm(k==='w'?'Распустить воина? Ресурсы за него не вернутся.':'Отпустить гонца? Ресурсы за него не вернутся.'))return;
+  ui.mode=null;act({t:'unitx',k:k});
+}
 function tapU(k,v){act({t:'unit',k:k,v:v});}
 function tapZU(k,who){ui.mode=null;act({t:'boltu',k:k,who:who});}
 
@@ -270,6 +282,7 @@ step=function(p,a){
     return;
   }
   if(t==='unit'){unStep(p,a);return;}
+  if(t==='unitx'){unDrop(p,a);return;}
   if(t==='boltu'){unBolt(p,a);return;}
   if(t==='rob'&&G.phase==='rob'&&p===G.cur&&dogHex(a.h,p))return;
   const s2=!!G.s2&&t==='post'&&G.phase==='setup'&&p===G.cur&&G.step>=G.players.length&&!!B.verts[a.v]&&G.vo[a.v]<0;
@@ -429,7 +442,10 @@ buildPanel=function(m,P,main,ups){
     const on=U[k][m]>=0,mv=main?unMoves(m,k).length:0;
     return btn('<span class="lb">'+unIc(k)+name+'</span>'+costH(COST[key],P)+'<span class="bl">'+(on?'на карте · цена за шаг':'нет на карте · цена за шаг')+(main&&!mv?' · идти некуда':'')+'</span>',"setMode('"+key+"')",main&&can(P,COST[key])&&mv>0,'bbtn'+(ui.mode===key?' sel':''));
   };
-  return h.replace(/<\/div>$/,'<div class="bgrid" style="margin-top:6px">'+(A.run?bb('run','r','Гонец'):'')+(A.war?bb('war','w','Воин'):'')+'</div></div>');
+  const xx=(k,name)=>U[k][m]>=0?btn(name,"unQuit('"+k+"')",main,'gn'):'';
+  const quit=(A.run?xx('r','Отпустить гонца'):'')+(A.war?xx('w','Распустить воина'):'');
+  return h.replace(/<\/div>$/,'<div class="bgrid" style="margin-top:6px">'+(A.run?bb('run','r','Гонец'):'')+(A.war?bb('war','w','Воин'):'')+'</div>'
+    +(quit?'<div class="row" style="margin:6px 0 0">'+quit+'</div>':'')+'</div>');
 };
 const helpHTMLA=helpHTML;
 helpHTML=function(){
