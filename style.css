@@ -442,3 +442,42 @@ button.adb.on{background:#1f7a45}
 #evLbl{font-size:10.5px;font-weight:700;color:var(--ink);background:rgba(11,29,45,.88);border:1px solid var(--ec,rgba(255,255,255,.22));border-radius:8px;padding:2px 7px;white-space:nowrap}
 .eva-fade{animation:evafade 1.4s ease-in-out infinite}
 @keyframes evafade{0%,100%{opacity:1;transform:none}50%{opacity:.35;transform:scale(.88) translateY(3px)}}
+/* ===== дополнения: защита слабых, гонцы, воины, стартовые приколы ===== */
+#rtBox{position:absolute;right:2px;top:4px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#rtBox #evBox{position:static}
+#wkBox{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+#wkIco{--ec:#9fd0ff;width:34px;height:34px;min-height:34px;padding:3px;border-radius:11px;background:rgba(11,29,45,.92);border:1px solid #9fd0ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#wkIco svg{width:100%;height:100%}
+#wkIco i{position:absolute;right:-5px;bottom:-5px;min-width:17px;height:17px;border-radius:9px;background:#9fd0ff;color:#0b1d2d;font-size:10.5px;font-weight:800;line-height:17px;font-style:normal;text-align:center;padding:0 4px}
+#wkIco.on{border-width:2px;animation:evico 1.6s ease-in-out infinite alternate}
+#wkLbl{font-size:10.5px;font-weight:700;color:var(--ink);background:rgba(11,29,45,.88);border:1px solid rgba(159,208,255,.5);border-radius:8px;padding:2px 7px;white-space:nowrap}
+.pke{margin-left:2px;font-size:9px}
+.wkg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+.wkb{min-height:52px;padding:3px 2px;gap:2px}
+.wkb b{font-size:17px;line-height:1}
+.wkb .cs{justify-content:center}
+.wkb small{font-size:9.5px;color:var(--mut)}
+.pkl{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.pkl .bbtn{min-height:50px}
+.spot.foe{fill:#ff6b6b;stroke:#ff6b6b}
+.dogm{font-size:22px}
+
+/* человечки: ходьба, заплыв, драка, гибель, разрушение */
+.uw{transform-box:fill-box;transform-origin:50% 100%}
+.uw.go{animation:ugo .55s ease-in-out both}
+@keyframes ugo{0%{transform:translate(var(--dx),var(--dy)) rotate(-9deg)}25%{transform:translate(calc(var(--dx)*.75),calc(var(--dy)*.75)) rotate(9deg)}50%{transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5)) rotate(-9deg)}75%{transform:translate(calc(var(--dx)*.25),calc(var(--dy)*.25)) rotate(9deg)}100%{transform:none}}
+.uw.sw{animation:usw 1s ease-in-out both}
+@keyframes usw{0%{transform:translate(var(--dx),var(--dy))}35%{transform:translate(calc(var(--dx)*.65),calc(var(--dy)*.65 + 5px)) rotate(-7deg)}70%{transform:translate(calc(var(--dx)*.3),calc(var(--dy)*.3 + 5px)) rotate(7deg)}100%{transform:none}}
+.udie{transform-box:fill-box;transform-origin:50% 100%;animation:udie 1s .55s ease-in both}
+@keyframes udie{0%{opacity:1;transform:none}45%{opacity:1;transform:rotate(-88deg) translateY(2px)}100%{opacity:0;transform:rotate(-90deg) translateY(4px)}}
+.ufade{animation:ufade .9s .2s ease-in both}
+@keyframes ufade{from{opacity:1}to{opacity:0;transform:translateY(-10px)}}
+.ufig{transform-box:fill-box;transform-origin:50% 100%;animation:ufig .5s .5s linear}
+@keyframes ufig{0%,100%{transform:none}20%{transform:translateX(-3px) rotate(-13deg)}40%{transform:translateX(3px) rotate(13deg)}60%{transform:translateX(-3px) rotate(-13deg)}80%{transform:translateX(3px) rotate(13deg)}}
+.uspk{fill:none;stroke:#ffd93d;stroke-width:2.2;stroke-linecap:round;opacity:0;animation:uspk .6s .5s linear}
+@keyframes uspk{0%,100%{opacity:0}20%,60%{opacity:1}40%{opacity:.2}}
+.ucol{transform-box:fill-box;transform-origin:50% 100%;animation:ucol .8s .5s ease-in both}
+@keyframes ucol{0%{opacity:1;transform:none}30%{transform:rotate(6deg)}100%{opacity:0;transform:scale(1.1,.1) rotate(-8deg)}}
+.udust{fill:#cbbf9f;opacity:0;transform-box:fill-box;transform-origin:center;animation:udust .9s .6s ease-out}
+@keyframes udust{0%{opacity:.8;transform:scale(.3)}100%{opacity:0;transform:scale(2.6) translateY(-6px)}}
+.ubolt{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;animation:zbo .65s linear both}
