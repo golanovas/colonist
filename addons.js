@@ -562,3 +562,78 @@ render=function(){
   if(G&&scene==='game'){try{adUI();}catch(e){}}
 };
 render();
+/* ===== 7. КИДАЛКИ: раз в минуту можно запустить чем-нибудь в дом другого игрока ===== */
+const FUN=['💩','🍅','🥚','🌹'],FUN_CD=60000,FUNC={'💩':'#7a4a1e','🍅':'#d83a3f','🥚':'#ffd93d','🌹':'#ff7ac0'};
+let funAt=0,funE=FUN[0],FUNP={id:null,n:0};
+function funStep(p,a){
+  const P=G.players[p],T=G.players[a.to];
+  if(!P||!T||a.to===p||FUN.indexOf(a.e)<0||!B.verts[a.v]||G.vo[a.v]!==a.to)return;
+  if(!G.fun)G.fun={n:0,list:[],at:{}};
+  const F=G.fun;
+  if(!PRED){const now=Date.now();if(now-(F.at[p]||0)<FUN_CD-5000)return;F.at[p]=now;}
+  F.n++;F.list.push({n:F.n,p:p,to:a.to,e:a.e,v:a.v});if(F.list.length>6)F.list.shift();
+  log(P.name+' кидает '+a.e+' в дом игрока '+T.name,p);
+}
+const stepF=step;
+step=function(p,a){if(a.t==='fun'){funStep(p,a);return;}stepF(p,a);};
+function funThrow(to,e){
+  if(!G||G.phase==='over')return;
+  const w=FUN_CD-(Date.now()-funAt);
+  if(w>0)return toast('Кидаться можно раз в минуту — ещё '+Math.ceil(w/1000)+' с','note',1800);
+  const vs=[];G.vo.forEach((o,v)=>{if(o===to)vs.push(v);});
+  if(!vs.length)return toast('У этого игрока сейчас нет домов на карте','note');
+  funAt=Date.now();ui.modal=null;if(ui.chatOpen)closeChat();
+  act({t:'fun',to:to,e:e,v:pick(vs)});
+}
+function funPlay(f){
+  const V=B.verts[f.v];if(!V)return;
+  const own=[],col=FUNC[f.e]||'#fff';let ox=view.x,oy=view.y+VB.h/view.k/2;
+  G.vo.forEach((o,v)=>{if(o===f.p)own.push(v);});
+  if(own.length){const O=B.verts[own[f.n%own.length]];ox=O.x;oy=O.y;}
+  let dr='';
+  for(let i=0;i<8;i++)dr+='<circle r="'+f1(1.6+Math.random()*1.8)+'" class="drp" style="fill:'+col+';--dl:.85s;--x:'+f1((i-3.5)*7)+'px;--y:'+f1(-(10+Math.random()*18))+'px"/>';
+  fxAdd('<g transform="translate('+V.x+','+f1(V.y-8)+')"><circle r="10" class="shock" stroke="'+col+'" style="animation-delay:.85s"/>'+dr
+    +'<text class="fthr" y="9" style="--dx:'+f1(ox-V.x)+'px;--dy:'+f1(oy-V.y+8)+'px">'+f.e+'</text></g>',7500);
+  tone(520,.3,'sine',.04);tone(380,.3,'sine',.04,.3);
+  if(f.e==='🌹'){tone(880,.2,'triangle',.06,.85);tone(1320,.3,'triangle',.05,1);}
+  else{tone(110,.25,'sawtooth',.09,.85);tone(70,.3,'square',.06,.9);}
+  const who=G.players[f.p]?G.players[f.p].name:'';
+  if(net.mode!=='local'&&f.to===net.me)toast(who+(f.e==='🌹'?' дарит тебе ':' кидает в тебя ')+f.e,f.e==='🌹'?'note':'',3000);
+  const pl=$('pl'+f.to);
+  if(pl&&pl.animate)pl.animate([{transform:'none'},{transform:'translate(-4px,2px)'},{transform:'translate(4px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'none'}],{duration:350,delay:850});
+}
+function funUI(){
+  const F=G.fun;if(!F){FUNP={id:G.id,n:0};return;}
+  if(FUNP.id!==G.id)FUNP={id:G.id,n:F.n};
+  if(F.n<FUNP.n)FUNP.n=F.n;
+  F.list.forEach(f=>{if(f.n>FUNP.n){try{funPlay(f);}catch(e){}}});
+  FUNP.n=F.n;
+}
+/* блок в окне чата: выбери, чем кидать, и нажми на игрока */
+function funRow(){
+  const el=$('funRow');if(!el)return;
+  if(!G||G.phase==='over'){el.innerHTML='';return;}
+  const m=me();
+  el.innerHTML='<div class="info" style="text-align:left;margin:8px 0 4px">Кинуть в дом игрока (раз в минуту):</div><div class="quick">'
+    +FUN.map(e=>'<button class="'+(e===funE?'gy':'')+'" onclick="funSel(\''+e+'\')">'+e+'</button>').join('')+'</div><div class="quick">'
+    +G.players.map((q,i)=>i===m||q.out?'':'<button onclick="funThrow('+i+',funE)"><span><i class="dot" style="background:'+pcl(i)+'"></i>'+esc(q.name)+'</span></button>').join('')+'</div>';
+}
+function funSel(e){funE=e;funRow();}
+(function(){const q=$('quick');if(q&&!$('funRow')){const d=document.createElement('div');d.id='funRow';q.parentNode.insertBefore(d,q.nextSibling);}})();
+const openChatF=openChat;
+openChat=function(){openChatF();funRow();};
+/* и в окне игрока (нажать на его плашку сверху) */
+const modalHTMLF=modalHTML;
+modalHTML=function(m,P){
+  let h=modalHTMLF(m,P);const md=ui.modal;
+  if(md&&md.type==='pl'&&md.i!==m&&G.players[md.i]&&!G.players[md.i].out&&G.phase!=='over')
+    h=h.replace('</div><p></p>','</div><div class="quick" style="justify-content:center;margin-top:8px"><span class="info" style="align-self:center">Кинуть в дом:</span>'
+      +FUN.map(e=>btn(e,'funThrow('+md.i+',\''+e+'\')',1)).join('')+'</div><p></p>');
+  return h;
+};
+const renderF=render;
+render=function(){
+  renderF();
+  if(G&&scene==='game'){try{funUI();}catch(e){}}
+};
+render();

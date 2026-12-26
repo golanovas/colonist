@@ -484,3 +484,7 @@ button.adb.on{background:#1f7a45}
 /* шапка панели с крестиком всегда на виду */
 .phd{position:sticky;top:0;z-index:2;background:#081622;margin:-7px -8px 5px;padding:7px 8px 4px}
 .phd button{min-height:30px;width:40px;font-size:15px}
+/* кидалки */
+.fthr{font-size:26px;transform-box:fill-box;transform-origin:center;animation:fthr .9s cubic-bezier(.3,0,.6,1) both,fstay 6s .9s ease-in forwards}
+@keyframes fthr{0%{transform:translate(var(--dx),var(--dy)) scale(.6) rotate(0)}50%{transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5 - 70px)) scale(1.6) rotate(360deg)}100%{transform:translate(0,0) scale(1) rotate(720deg)}}
+@keyframes fstay{0%{transform:scale(1.6,.6)}5%{transform:scale(.85,1.25)}10%{transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(8px) scale(.8)}}
