@@ -35,7 +35,12 @@ const MAPS=[
  {n:'Атлантида',r:['##...','...##.','.#####.','###...##','.##.##.#.','.##.#.##','.##..##','..###.','#.##.']},
  {n:'Киклады',r:['##.##','##.##.','......#','#.####.#','#.#####.#','..####.#','.......','.##.##','.#.##']},
  {n:'Меандр',r:['.#..#','.###.#','.####..','.#...##.','.#######.','.##...##','..####.','#.###.','#..#.']},
- {n:'Пелопоннес',r:['.....','.###.#','.####..','.#####..','.##.##.##','.##.#.##','.###.##','..#.##','#..#.']}
+ {n:'Пелопоннес',r:['.....','.###.#','.####..','.#####..','.##.##.##','.##.#.##','.###.##','..#.##','#..#.']},
+ {n:'Четыре острова',mid:1,r:['...#.','###.##','###.###','###..###','....#....','###..###','###.###','##.###','.#...']},
+ {n:'США',r:['##...','.....#','#######','#####.##','#########','#######.','..##.#.','..#..#','#....']},
+ {n:'Кальдера',r:['#...#','.####.','.#####.','.##..##.','###.#.###','.##..##.','.#####.','.####.','#...#']},
+ {n:'Гелиос',r:['#...#','.##.#.','..####.','.#####..','#########','..#####.','.####..','.#.##.','#...#']},
+ {n:'Аркадия',r:['#...#','.####.','.#####.','.##.###.','#####.###','.##.###.','.#####.','.####.','#...#']}
 ];
 const VB={w:880,h:800};
 const f1=n=>Math.round(n*10)/10;
@@ -353,11 +358,12 @@ function genMap(mi){
   lc.size.forEach((n,id)=>{if(n>lc.size[main])main=id;});
   const bigL=id=>id===main||lc.size[id]>=8,isMain=i=>bigL(lc.c[i]);
   let dc=L.filter(i=>isMain(i)&&ln(i)>=4);if(!dc.length)dc=L;
-  const desert=dc[Math.floor(Math.random()*dc.length)],cells=L.filter(i=>i!==desert);
+  const mid=B.hm['0,0'],desert=MAPS[mi].mid&&land[mid]?mid:dc[Math.floor(Math.random()*dc.length)],cells=L.filter(i=>i!==desert);
   /* ресурсы: 7 пшеницы, 7 овец, 7 дерева, 6 кирпича, 6 камня */
   let res={};
   for(let att=0;att<300;att++){
-    const left={w:7,s:7,t:7,b:6,r:6},out={};
+    const nC=cells.length,bq=Math.floor(nC/5),left={w:bq,s:bq,t:bq,b:bq,r:bq},out={};
+    ['w','s','t','b','r'].slice(0,nC-bq*5).forEach(r=>{left[r]++;});
     shuffle(cells.slice()).forEach(i=>{
       const cnt={};H[i].nb.forEach(j=>{if(out[j])cnt[out[j]]=(cnt[out[j]]||0)+1;});
       let bst=null,bv=1e9;
@@ -392,6 +398,11 @@ function genMap(mi){
       const c=cells.filter(i=>res[i]===r);if(!c.length)return;
       dev=Math.max(dev,Math.abs(c.reduce((s,i)=>s+pipOf(hn[i]),0)/c.length-avg));
     });
+    for(let id=0;id<lc.n;id++){
+      if(lc.size[id]<5)continue;
+      const c=cells.filter(i=>lc.c[i]===id);
+      if(c.length)dev=Math.max(dev,Math.abs(c.reduce((s,i)=>s+pipOf(hn[i]),0)/c.length-avg));
+    }
     if(dev<bestDev){bestDev=dev;best=hn;}
     if(dev<=.45)break;
   }

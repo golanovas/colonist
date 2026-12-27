@@ -366,6 +366,22 @@ function bWar(p){
   if(U.w[p]<0&&(path.d>3||steps<Math.min(2,path.d)||path.s<.9))return null;
   return {t:'unit',k:'w',v:path.v};
 }
+/* защита: чужой воин встал вплотную к моей постройке — убираем его молнией или своим воином */
+function bDefend(p){
+  const U=G.un,P=G.players[p];if(!U)return null;
+  let foe=-1,fv=-1;
+  U.w.forEach((v,i)=>{
+    if(foe>=0||v<0||i===p)return;
+    if(B.verts[v].es.some(e=>G.vo[other(e,v)]===p)){foe=i;fv=v;}
+  });
+  if(foe<0)return null;
+  if(myTemples(p).length&&boltsLeft(p)>0&&can(P,COST.bolt))return {t:'boltu',k:'w',who:foe};
+  if(!(G.add||{}).war||!can(P,COST.war))return null;
+  const cur=U.w[p];
+  if(cur<0)return unMoves(p,'w').indexOf(fv)>=0?{t:'unit',k:'w',v:fv}:null;
+  if(B.verts[cur].es.some(e=>other(e,cur)===fv))return {t:'unit',k:'w',v:fv};
+  return typeof unDrop==='function'?{t:'unitx',k:'w'}:null;     /* свой воин далеко — распускаем, чтобы выслать нового прямо к врагу */
+}
 /* гонец — когда дорогами до хорошего места не дотянуться, а пшеница и овцы есть */
 function bRun(p){
   const U=G.un,P=G.players[p];
@@ -402,6 +418,7 @@ function bBolt(p){
 function bMain(p){
   const P=G.players[p];let a;
   if(G.free>0&&(a=bRoad(p,true))&&a.t==='route'&&bDo(p,a))return;
+  if((a=bDefend(p))&&bDo(p,a))return;
   if((a=bCard(p))&&bDo(p,a))return;
   if(pcsLeft(p,'dome')>0&&upCount(p)>0&&can(P,COST.dome)&&bDo(p,{t:'dome',v:bCity(p)}))return;
   const sp=pcsLeft(p,'post')>0?bSpot(p):-1;
