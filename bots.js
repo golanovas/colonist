@@ -44,6 +44,15 @@ function botStart(){
   const cs=[0,1,3,6,4,5,7,2].filter(c=>c!==BOTC);
   botBegin([{n:name,u:CID,c:BOTC},{n:'Егор',u:'bot1',c:cs[0]},{n:'Максим',u:'bot2',c:cs[1]}]);
 }
+/* боты в онлайн-комнате: добавляет хозяин, считаются на его устройстве */
+const BOTN=['Егор','Максим','Гоша','Тимур'];
+function addBot(){
+  if(net.mode!=='host'||G||net.lobby.length>=5)return;
+  const name=BOTN.filter(n=>!net.lobby.some(z=>z.n===n))[0];if(!name)return;
+  let k=1;while(net.lobby.some(z=>z.u==='bot'+k))k++;
+  net.lobby.push({n:name,u:'bot'+k,col:freeCol(-1)});
+  lobbyCast();
+}
 const menuHTMLB=menuHTML;
 menuHTML=function(){
   if(ui.menu==='bot')return '<div class="menu"><div class="mea"></div><h1>Боль Серёги</h1><p class="sub">Ты против Егора и Максима. Они считают вероятности и играют на победу.</p>'
@@ -51,6 +60,11 @@ menuHTML=function(){
     +'<p class="hint">Кружок слева меняет твой цвет. Времени на ход нет — думай сколько хочешь.</p>'
     +optsHTML(SET,true,false)+btn('Начать','botStart()',1,'big')+btn('← Назад',"setMenu('main')",1)+'</div>';
   const h=menuHTMLB();
+  if(ui.menu==='lobby'&&net.mode==='host'&&!G){
+    const key=btn('Отправить ссылку друзьям','shareRoom()',1);
+    const free=net.lobby.length<5&&BOTN.some(n=>!net.lobby.some(z=>z.n===n));
+    return h.replace(key,btn('🤖 Добавить бота','addBot()',free)+key);
+  }
   if(ui.menu!=='main')return h;
   const key=btn('На одном телефоне',"setMenu('local')",1);
   return h.replace(key,btn('Игра с ботами',"setMenu('bot')",1,'big')+key);
@@ -293,7 +307,7 @@ function bAnswer(i){
 }
 /* своё предложение: не хватает одной карты, а лишнее есть (раз за ход) */
 function bOffer(p){
-  if(BOT.offTurn[p]===G.turns)return null;
+  if(BOT.offTurn[p]===G.id+'|'+G.turns)return null;
   const P=G.players[p],g=bGoal(p);
   if(bMiss(P,g)!==1)return null;
   const x=R.filter(r=>P.res[r]<(g[r]||0))[0];
@@ -301,7 +315,7 @@ function bOffer(p){
   let y='',ys=0;
   R.forEach(r=>{const s=P.res[r]-(g[r]||0);if(r!==x&&s>ys){ys=s;y=r;}});
   if(!y)return null;
-  BOT.offTurn[p]=G.turns;BOT.offAt=Date.now();
+  BOT.offTurn[p]=G.id+'|'+G.turns;BOT.offAt=Date.now();
   const give={},get={};give[y]=ys>=3?2:1;get[x]=1;
   return {t:'offer',give:give,get:get};
 }
@@ -432,7 +446,7 @@ function botAct(){
       dispatch(i,{t:bAnswer(i)?'accept':'decline'});return;
     }
     if(!isBot(own))return;
-    const hu=net.me,wait=hu!==own&&!G.players[hu].out&&o.yes.indexOf(hu)<0&&o.no.indexOf(hu)<0;
+    const wait=G.players.some((q,i)=>i!==own&&!isBot(i)&&!q.out&&o.yes.indexOf(i)<0&&o.no.indexOf(i)<0);
     if(wait&&now-BOT.offAt<6000)return;                           /* человеку — 6 секунд на ответ */
     if(o.yes.length){
       const who=o.yes.slice().sort((a,b)=>score(a,false)-score(b,false))[0];
@@ -448,13 +462,13 @@ function botAct(){
   else if(ph==='rob')dispatch(p,{t:'rob',h:bRob(p)});
   else if(ph==='steal')dispatch(p,{t:'steal',who:G.victims.slice().sort((a,b)=>tot(G.players[b])-tot(G.players[a]))[0]});
   else if(ph==='main'){
-    if(BOT.turn!==G.turns){BOT.turn=G.turns;BOT.acts=0;}
+    const tk=G.id+'|'+G.turns;if(BOT.turn!==tk){BOT.turn=tk;BOT.acts=0;}
     if(++BOT.acts>60){dispatch(p,{t:'end'});return;}              /* страховка от зацикливания */
     bMain(p);
   }
 }
 function botTick(){
-  if(net.mode!=='bot'||!G)return;
+  if((net.mode!=='bot'&&net.mode!=='host')||!G)return;
   try{botAct();}
   catch(e){try{if(G&&G.phase==='main'&&isBot(G.cur))dispatch(G.cur,{t:'end'});}catch(e2){}}
 }
