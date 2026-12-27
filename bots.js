@@ -491,3 +491,51 @@ function botTick(){
 }
 setInterval(botTick,700);
 render();
+/* ===== 7. ПОСЛЕДНИЕ ИГРЫ: доигранные партии пишутся в общую базу, в меню видно 20 последних ===== */
+function histPost(){
+  const base=dbBase();if(!base)return;
+  const rec={t:Date.now(),map:MAPS[G.map]?MAPS[G.map].n:'',mode:net.mode,goal:G.goal||10,turns:G.turns||0,w:G.winner,
+    ps:G.players.map((p,i)=>({n:p.name,c:p.c,s:score(i,true),b:isBot(i)?1:0,o:p.out?1:0}))};
+  fetch(base+'/rooms/hist.json',{method:'POST',body:JSON.stringify(rec)}).catch(()=>{});
+}
+/* запись делает тот, кто ведёт партию (хозяин комнаты или одиночный игрок), один раз */
+const syncH=sync;
+sync=function(){
+  if(G&&G.phase==='over'&&!G.hs&&net.mode!=='join'){G.hs=1;try{histPost();}catch(e){}}
+  syncH();
+};
+const HS={load:false,err:'',list:[]};
+function histOpen(){
+  ui.menu='hist';HS.load=true;HS.err='';render();
+  const base=dbBase();
+  if(!base){HS.load=false;HS.err='Не указан адрес базы';render();return;}
+  fetch(base+'/rooms/hist.json?orderBy=%22%24key%22&limitToLast=20',{cache:'no-store'})
+    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(d=>{
+      HS.list=d?Object.keys(d).sort().reverse().map(k=>d[k]).filter(x=>x&&x.ps):[];
+      HS.load=false;if(ui.menu==='hist')render();
+    })
+    .catch(()=>{HS.load=false;HS.err='Не удалось загрузить — проверь интернет';if(ui.menu==='hist')render();});
+}
+function histHTML(){
+  const MODE={host:'онлайн',bot:'с ботами',local:'один телефон'};
+  let h='<div class="menu"><div class="mea"></div><h1>Последние игры</h1>';
+  if(HS.load)h+='<p class="sub">Загружаю…</p>';
+  else if(HS.err)h+='<p class="sub">'+esc(HS.err)+'</p>';
+  else if(!HS.list.length)h+='<p class="sub">Пока никто не доиграл ни одной партии.</p>';
+  else h+='<div class="hgl">'+HS.list.map(g=>{
+    const ps=(g.ps||[]).slice().sort((a,b)=>(+b.s||0)-(+a.s||0)),w=g.ps[g.w],d=new Date(+g.t||0);
+    const when=d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return '<div class="hg"><div class="hgh"><b>🏆 '+esc(w?w.n:'—')+'</b><span>'+esc(when)+'</span></div>'
+      +'<div class="hgm">'+esc(g.map||'')+' · '+(MODE[g.mode]||'')+' · до '+(+g.goal||10)+' · ходов '+(+g.turns||0)+'</div>'
+      +'<div class="hgp">'+ps.map(p=>'<span><i class="dot" style="background:'+(PC[+p.c]||'#888')+'"></i>'+esc(p.n)+(p.b?' 🤖':'')+' — <b>'+(+p.s||0)+'</b>'+(p.o?' (выбыл)':'')+'</span>').join('')+'</div></div>';
+  }).join('')+'</div>';
+  return h+btn('Обновить','histOpen()',!HS.load)+btn('← Назад',"setMenu('main')",1)+'</div>';
+}
+const menuHTMLH=menuHTML;
+menuHTML=function(){
+  if(ui.menu==='hist')return histHTML();
+  const h=menuHTMLH();
+  return ui.menu==='main'?h.replace('<div class="ver">',btn('Последние игры','histOpen()',1)+'<div class="ver">'):h;
+};
+render();

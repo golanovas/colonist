@@ -491,3 +491,11 @@ button.adb.on{background:#1f7a45}
 /* кидалки: снаряд висит над домом 10 секунд */
 .fthr{font-size:26px;transform-box:fill-box;transform-origin:center;animation:fthr .9s cubic-bezier(.3,0,.6,1) both,fstay 10s .9s ease-in forwards}
 @keyframes fstay{0%{transform:scale(1.6,.6)}3%{transform:scale(.85,1.25)}6%{transform:none}50%{transform:translateY(-3px)}92%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px) scale(.8)}}
+/* последние игры */
+.hgl{display:flex;flex-direction:column;gap:7px;text-align:left}
+.hg{background:#081622;border-radius:10px;padding:7px 9px}
+.hgh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.hgh span{color:var(--mut);font-size:11px;flex:none}
+.hgm{font-size:11px;color:var(--mut);margin:2px 0 5px}
+.hgp{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px}
+.hgp b{color:var(--gold)}
