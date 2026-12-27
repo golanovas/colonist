@@ -23,8 +23,22 @@ vOk=function(v,p){
   if(G.un&&G.un.r[p]===v)return true;          /* гонец строит где стоит */
   return roadHome(v,p);
 };
+/* дорогу и мост тоже можно тянуть только от той части сети, что связана с твоей постройкой */
+const eOkB=eOk;
+eOk=function(ei,p){
+  if(!eOkB(ei,p))return false;
+  if(G.phase!=='main')return true;
+  const e=B.edges[ei];
+  return [e.a,e.b].some(v=>G.vo[v]===p||(G.vo[v]<0&&vLinked(v,p)&&roadHome(v,p)));
+};
+const brOkB=brOk;
+brOk=function(ei,p){
+  if(!brOkB(ei,p))return false;
+  const e=B.edges[ei];
+  return [e.a,e.b].some(v=>vLinked(v,p)&&(G.vo[v]<0||G.vo[v]===p)&&roadHome(v,p));
+};
 const helpHTMLB=helpHTML;
-helpHTML=function(){return helpHTMLB()+'<h3>Оборванные дороги</h3><p>Деревню или храм можно ставить только у такой дороги, которая по твоим же дорогам связана хотя бы с одной твоей постройкой. Если воин или молния оставили кусок дороги без связи с твоими домами, строить у него нельзя, пока не восстановишь связь.</p>';};
+helpHTML=function(){return helpHTMLB()+'<h3>Оборванные дороги</h3><p>Строить можно только от той части своих дорог, которая связана хотя бы с одной твоей постройкой. Если воин или молния оставили кусок дороги без связи с твоими домами, у него нельзя ставить ни деревню, ни храм, ни новые дороги и мосты. Чтобы вернуть такой кусок в дело, дотяни до него дорогу от своих построек.</p>';};
 
 /* ===== 1. РЕЖИМ И МЕНЮ ===== */
 const BOT={turn:-1,acts:0,offTurn:{},offAt:0,funAt:0};
