@@ -518,3 +518,5 @@ body.ingame #stars,body.photo #stars{display:none}
 .menu h3{margin:10px 0 2px;font:700 15px var(--ser);letter-spacing:.5px;color:var(--gold);text-align:left}
 .menu .res{text-align:left}
 .hgb{width:100%;min-height:32px;margin-top:7px;font-size:12px}
+/* фраза над кнопками главного меню */
+.mmq{margin:0 0 3px;text-align:center;font:italic 600 15.5px var(--ser);letter-spacing:.3px;color:#f3e6c4;text-shadow:0 1px 6px rgba(0,0,0,.95)}
