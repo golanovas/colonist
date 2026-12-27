@@ -659,3 +659,47 @@ render=function(){
   if(G&&scene==='game'){try{funUI();}catch(e){}}
 };
 render();
+/* ===== 8. СНОС СВОЕЙ ПОСТРОЙКИ: бесплатно, взамен 1 случайный ресурс (за полис — 2) ===== */
+COST.raze={};
+MODE_ASK.raze='какую свою постройку снести?';
+const rzCount=p=>{let n=0;G.vo.forEach(o=>{if(o===p)n++;});return n;};
+function rzStep(p,a){
+  const P=G.players[p],v=a.v;
+  if(!P||P.out||p!==G.cur||G.phase!=='main'||!B.verts[v]||G.vo[v]!==p||rzCount(p)<2)return;
+  const lv=G.vl[v],tm=isT(v),g=zero();
+  G.vo[v]=-1;G.vl[v]=0;if(G.tm)delete G.tm[v];
+  if(G.un)unFx({t:'raze',v:v,c:P.c,l:lv,tm:tm?1:0});
+  if(!PRED)for(let i=0;i<lv;i++){
+    const pool=['t','b','s','w'].filter(r=>bankLeft(r)>0);
+    if(pool.length){const r=pick(pool);P.res[r]++;g[r]++;}
+  }
+  log(P.name+' сносит '+(tm?'свой храм':lv===2?'свой полис':'свою деревню')+(sumR(g)?' и получает '+fmtT(g):''),p);
+}
+const stepZ=step;
+step=function(p,a){if(a.t==='raze'){rzStep(p,a);return;}stepZ(p,a);};
+const pcsLeftZ=pcsLeft;
+pcsLeft=function(p,k){return k==='raze'?rzCount(p)-1:pcsLeftZ(p,k);};
+/* нажали на свою постройку: переспрашиваем, чтобы случайный тык ничего не сломал */
+function tapRz(v){
+  const lv=G.vl[v],what=isT(v)?'храм':lv===2?'полис':'деревню';
+  if(!confirm('Снести '+what+'? Взамен получишь '+(lv===2?'2 случайных ресурса':'1 случайный ресурс')+' (дерево, кирпич, овца или пшеница). Вернуть постройку будет нельзя.'))return;
+  ui.mode=null;act({t:'raze',v:v});
+}
+const tapHTMLZ=tapHTML;
+tapHTML=function(m,my){
+  let h=tapHTMLZ(m,my);
+  if(my&&G.phase==='main'&&ui.mode==='raze')G.vo.forEach((o,v)=>{
+    if(o!==m)return;const V=B.verts[v];
+    h+='<circle cx="'+V.x+'" cy="'+V.y+'" r="24" class="spot foe" onclick="tapRz('+v+')"/>';
+  });
+  return h;
+};
+const buildPanelZ=buildPanel;
+buildPanel=function(m,P,main,ups){
+  const ok=main&&rzCount(m)>1;
+  return buildPanelZ(m,P,main,ups).replace(/<\/div>$/,'<div class="row" style="margin:6px 0 0">'
+    +btn('Снести свою постройку'+(main&&!ok?' (последнюю нельзя)':''),"setMode('raze')",ok,'gn')+'</div></div>');
+};
+const helpHTMLZ=helpHTML;
+helpHTML=function(){return helpHTMLZ()+'<h3>Снос своей постройки</h3><p>В свой ход можно бесплатно снести свою деревню, храм или полис (кнопка во вкладке «Стройка»). За деревню или храм получишь 1 случайный ресурс, за полис — 2: дерево, кирпич, овцу или пшеницу. Последнюю постройку снести нельзя. Дороги остаются на месте.</p>';};
+render();
