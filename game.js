@@ -358,7 +358,7 @@ function genMap(mi){
   lc.size.forEach((n,id)=>{if(n>lc.size[main])main=id;});
   const bigL=id=>id===main||lc.size[id]>=8,isMain=i=>bigL(lc.c[i]);
   let dc=L.filter(i=>isMain(i)&&ln(i)>=4);if(!dc.length)dc=L;
-  const mid=B.hm['0,0'],desert=MAPS[mi].mid&&land[mid]?mid:dc[Math.floor(Math.random()*dc.length)],cells=L.filter(i=>i!==desert);
+    const ctr=B.hm['0,0'],desert=MAPS[mi].mid&&land[ctr]?ctr:dc[Math.floor(Math.random()*dc.length)],cells=L.filter(i=>i!==desert);
   /* ресурсы: 7 пшеницы, 7 овец, 7 дерева, 6 кирпича, 6 камня */
   let res={};
   for(let att=0;att<300;att++){
