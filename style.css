@@ -499,3 +499,22 @@ button.adb.on{background:#1f7a45}
 .hgm{font-size:11px;color:var(--mut);margin:2px 0 5px}
 .hgp{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px}
 .hgp b{color:var(--gold)}
+/* ===== новое главное меню ===== */
+#stars{position:fixed;left:0;top:0;width:100%;height:50%;z-index:0;pointer-events:none}
+body.ingame #stars,body.photo #stars{display:none}
+.mm{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;position:relative;padding:6px 6px 14px}
+.mmtop{display:flex;justify-content:space-between}
+.arch{width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;background:rgba(11,29,45,.45);color:#c9d6e2;border:1px solid rgba(255,255,255,.14);font-size:19px}
+.arch.off{opacity:.4;text-decoration:line-through}
+.mmt{text-align:center;margin-top:1vh}
+.mmt h1{margin:0 0 6px;font:800 40px var(--ser);letter-spacing:2px;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 0 #5a3d06,0 6px 22px rgba(0,0,0,.75)}
+.mmt .mea{width:180px;margin:0 auto}
+.mmt p{margin:8px auto 0;max-width:300px;font-size:13px;color:#e6edf4;text-shadow:0 1px 6px rgba(0,0,0,.95)}
+.mmb{display:flex;flex-direction:column;gap:9px;animation:up .35s both}
+.mmb .big{min-height:54px;font-size:17px;border-radius:14px;box-shadow:0 8px 22px rgba(0,0,0,.45),inset 0 -3px 0 rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.45)}
+.mmb .cont{background:#eef3f8;color:#10283c}
+.mmb .mback{background:rgba(11,29,45,.62);border:1px solid var(--ln)}
+.mmb .ver{text-align:center;text-shadow:0 1px 4px #000}
+.menu h3{margin:10px 0 2px;font:700 15px var(--ser);letter-spacing:.5px;color:var(--gold);text-align:left}
+.menu .res{text-align:left}
+.hgb{width:100%;min-height:32px;margin-top:7px;font-size:12px}

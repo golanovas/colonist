@@ -1,65 +1,35 @@
 'use strict';
 /* =====================================================================
-   БОТЫ ДЛЯ «БОЛИ СЕРЁГИ». Подключается ПОСЛЕ game.js, events.js, addons.js.
-   0 правило про «висящие» дороги · 1 режим и меню · 2 оценка позиции
-   3 решения бота · 4 обмены · 5 гонцы, воины, молния · 6 главный цикл
+   БОТЫ. Подключается после game.js, events.js, addons.js, rules.js.
+   1 режим · 2 оценка позиции · 3 кто враг и кто союзник · 4 решения
+   5 обмены · 6 юниты и молния · 7 главный цикл
    Боты ходят теми же действиями, что и люди: ресурсы только с кубиков.
    ===================================================================== */
 
-/* ===== 0. ПРАВИЛО: дом можно ставить только у дороги, которая по твоим дорогам связана с твоей постройкой ===== */
-function roadHome(v,p){
-  const seen={},st=[v],fs=evFs();seen[v]=1;
-  while(st.length){
-    const u=st.pop();
-    if(G.vo[u]===p||(fs&&fs.v[u]&&fs.v[u][0]===p))return true;
-    B.verts[u].es.forEach(ei=>{if(G.eo[ei]!==p)return;const t=other(ei,u);if(!seen[t]){seen[t]=1;st.push(t);}});
-  }
-  return false;
-}
-const vOkB=vOk;
-vOk=function(v,p){
-  if(!vOkB(v,p))return false;
-  if(G.phase!=='main')return true;
-  if(G.un&&G.un.r[p]===v)return true;          /* гонец строит где стоит */
-  return roadHome(v,p);
-};
-/* дорогу и мост тоже можно тянуть только от той части сети, что связана с твоей постройкой */
-const eOkB=eOk;
-eOk=function(ei,p){
-  if(!eOkB(ei,p))return false;
-  if(G.phase!=='main')return true;
-  const e=B.edges[ei];
-  return [e.a,e.b].some(v=>G.vo[v]===p||(G.vo[v]<0&&vLinked(v,p)&&roadHome(v,p)));
-};
-const brOkB=brOk;
-brOk=function(ei,p){
-  if(!brOkB(ei,p))return false;
-  const e=B.edges[ei];
-  return [e.a,e.b].some(v=>vLinked(v,p)&&(G.vo[v]<0||G.vo[v]===p)&&roadHome(v,p));
-};
-const helpHTMLB=helpHTML;
-helpHTML=function(){return helpHTMLB()+'<h3>Оборванные дороги</h3><p>Строить можно только от той части своих дорог, которая связана хотя бы с одной твоей постройкой. Если воин или молния оставили кусок дороги без связи с твоими домами, у него нельзя ставить ни деревню, ни храм, ни новые дороги и мосты. Чтобы вернуть такой кусок в дело, дотяни до него дорогу от своих построек.</p>';};
-
-/* ===== 1. РЕЖИМ И МЕНЮ ===== */
-const BOT={turn:-1,acts:0,offTurn:{},offAt:0,funAt:0};
+/* ===== 1. РЕЖИМ ===== */
+const BOTN=['Егор','Максим','Валентина','Бибинур'];
+const BOT={turn:'',acts:0,offTurn:{},offAt:0,offKind:'own',funAt:0,memo:{k:'',v:{}}};
 let BOTC=Math.min(PC.length-1,Math.max(0,+ls('bs_col')||0));
+let BOTK=Math.min(4,Math.max(1,+ls('bs_botn')||2));            /* сколько ботов в одиночной игре */
 const isBot=i=>!!(G&&G.players[i])&&String(G.players[i].u).indexOf('bot')===0;
-function botCol(){lsSet('bs_name',val('bn')||ls('bs_name'));BOTC=(BOTC+1)%PC.length;lsSet('bs_col',String(BOTC));render();}
+const botKeep=()=>lsSet('bs_name',val('bn')||ls('bs_name'));
+function botCol(){botKeep();BOTC=(BOTC+1)%PC.length;lsSet('bs_col',String(BOTC));render();}
+function botNum(d){botKeep();BOTK=Math.min(4,Math.max(1,BOTK+d));lsSet('bs_botn',String(BOTK));render();}
 function botBegin(list){
   net=freshNet();net.mode='bot';net.chatInit=true;
   newGame(list);
   G.tt=0;G.dl=0;G.dk='';                           /* таймеров в игре с ботами нет */
   net.me=Math.max(0,G.players.findIndex(p=>p.u===CID));
-  BOT.turn=-1;BOT.offTurn={};BOT.funAt=0;
+  BOT.turn='';BOT.offTurn={};BOT.funAt=0;
   ui.modal=null;sync();
 }
 function botStart(){
   const name=val('bn')||'Игрок';lsSet('bs_name',name);
-  const cs=[0,1,3,6,4,5,7,2].filter(c=>c!==BOTC);
-  botBegin([{n:name,u:CID,c:BOTC},{n:'Егор',u:'bot1',c:cs[0]},{n:'Максим',u:'bot2',c:cs[1]}]);
+  const cs=[0,1,3,6,4,5,7,2].filter(c=>c!==BOTC),list=[{n:name,u:CID,c:BOTC}];
+  for(let i=0;i<BOTK;i++)list.push({n:BOTN[i],u:'bot'+(i+1),c:cs[i]});
+  botBegin(list);
 }
 /* боты в онлайн-комнате: добавляет хозяин, считаются на его устройстве */
-const BOTN=['Егор','Максим','Гоша','Тимур'];
 function addBot(){
   if(net.mode!=='host'||G||net.lobby.length>=5)return;
   const name=BOTN.filter(n=>!net.lobby.some(z=>z.n===n))[0];if(!name)return;
@@ -67,22 +37,6 @@ function addBot(){
   net.lobby.push({n:name,u:'bot'+k,col:freeCol(-1)});
   lobbyCast();
 }
-const menuHTMLB=menuHTML;
-menuHTML=function(){
-  if(ui.menu==='bot')return '<div class="menu"><div class="mea"></div><h1>Боль Серёги</h1><p class="sub">Ты против Егора и Максима. Они считают вероятности и играют на победу.</p>'
-    +'<div class="nmr"><button class="cdot" style="background:'+PC[BOTC]+'" onclick="botCol()"></button><input id="bn" maxlength="12" placeholder="Твоё имя" value="'+esc(ls('bs_name'))+'"></div>'
-    +'<p class="hint">Кружок слева меняет твой цвет. Времени на ход нет — думай сколько хочешь.</p>'
-    +optsHTML(SET,true,false)+btn('Начать','botStart()',1,'big')+btn('← Назад',"setMenu('main')",1)+'</div>';
-  const h=menuHTMLB();
-  if(ui.menu==='lobby'&&net.mode==='host'&&!G){
-    const key=btn('Отправить ссылку друзьям','shareRoom()',1);
-    const free=net.lobby.length<5&&BOTN.some(n=>!net.lobby.some(z=>z.n===n));
-    return h.replace(key,btn('🤖 Добавить бота','addBot()',free)+key);
-  }
-  if(ui.menu!=='main')return h;
-  const key=btn('На одном телефоне',"setMenu('local')",1);
-  return h.replace(key,btn('Игра с ботами',"setMenu('bot')",1,'big')+key);
-};
 const rematchB=rematch;
 rematch=function(){
   if(net.mode!=='bot'||!G){rematchB();return;}
@@ -93,12 +47,12 @@ resume=function(){
   let s=null;try{s=JSON.parse(localStorage.getItem(SAVE));}catch(e){}
   if(s&&s.G&&s.mode==='bot'){
     net=freshNet();net.mode='bot';net.chatInit=true;G=s.G;G.tt=0;G.dl=0;G.dk='';
-    net.me=Math.max(0,G.players.findIndex(p=>p.u===CID));BOT.turn=-1;BOT.funAt=0;render();return;
+    net.me=Math.max(0,G.players.findIndex(p=>p.u===CID));BOT.turn='';BOT.funAt=0;render();return;
   }
   resumeB();
 };
 /* чат в игре с ботами: твои сообщения остаются на устройстве, боты иногда огрызаются */
-const BOTSAY=['Ходи уже 🙄','Математика на моей стороне','Это было больно?','Я всё посчитал','Спасибо за ресурсы 😏','Сейчас будет семёрка','Не плачь','GG заранее','Хороший ход. Для человека','Обменяю совесть на камень'];
+const BOTSAY=['Ходи уже 🙄','Математика на моей стороне','Это было больно?','Я всё посчитал','Спасибо за ресурсы 😏','Сейчас будет семёрка','Не плачь','GG заранее','Хороший ход. Для человека','Обменяю совесть на камень','Мы тут посовещались…'];
 const chatSendB=chatSend;
 chatSend=function(text){
   if(net.mode!=='bot'){chatSendB(text);return;}
@@ -117,20 +71,38 @@ chatSend=function(text){
 };
 
 /* ===== 2. ОЦЕНКА ПОЗИЦИИ ===== */
-const BW={w:1.05,s:1,b:1.05,t:1.05,r:1.1};                 /* относительная ценность ресурсов */
+const bSig=()=>G.logN+'|'+(G.un?G.un.n:0)+'|'+G.phase+'|'+G.cur+'|'+(G.offer?G.offer.id:'')+'|'+G.players.map(q=>tot(q)).join(',');
+/* тяжёлые расчёты считаем один раз на состояние игры */
+function bMemo(key,fn){
+  const k=G.id+bSig();if(BOT.memo.k!==k)BOT.memo={k:k,v:{}};
+  const v=BOT.memo.v;return key in v?v[key]:(v[key]=fn());
+}
 const bMiss=(P,c)=>Object.keys(c).reduce((s,r)=>s+Math.max(0,c[r]-P.res[r]),0);
+/* ценность ресурсов: чем реже ресурс на этой карте, тем он дороже */
+function bW(){
+  return bMemo('w',()=>{
+    const t=zero(),base={w:1.05,s:1,b:1.05,t:1.05,r:1.1},w={};
+    B.hexes.forEach((h,i)=>{const r=G.hr[i];if(R.indexOf(r)>=0)t[r]+=pipOf(G.hn[i]);});
+    const avg=sumR(t)/5||1;
+    R.forEach(r=>{w[r]=base[r]*Math.sqrt(avg/Math.max(1,t[r]));});
+    return w;
+  });
+}
 /* сколько «точек вероятности» каждого ресурса даёт игроку его застройка */
 function bProd(p){
-  const g=zero();
-  G.vo.forEach((o,v)=>{if(o===p)B.verts[v].hs.forEach(h=>{const r=G.hr[h];if(R.indexOf(r)>=0)g[r]+=pipOf(G.hn[h])*G.vl[v];});});
-  return g;
+  return bMemo('pr'+p,()=>{
+    const g=zero();
+    G.vo.forEach((o,v)=>{if(o===p)B.verts[v].hs.forEach(h=>{const r=G.hr[h];if(R.indexOf(r)>=0)g[r]+=pipOf(G.hn[h])*G.vl[v];});});
+    return g;
+  });
 }
-/* ценность угла под деревню: вероятности, новые для игрока ресурсы, порты */
+/* ценность угла под деревню: вероятности, новые ресурсы, разные числа, порты */
 function bVal(v,pr){
-  let s=0;const seen={};
+  const W=bW(),seen={},nums={};let s=0;
   B.verts[v].hs.forEach(h=>{
     const r=G.hr[h];if(R.indexOf(r)<0)return;
-    s+=pipOf(G.hn[h])*BW[r];
+    const n=G.hn[h];
+    s+=pipOf(n)*W[r]*(nums[n]?.85:1);nums[n]=1;
     if(!seen[r]){seen[r]=1;s+=pr[r]?.3:1.5;}
   });
   G.ports.forEach(pt=>{const e=B.edges[pt.e];if(e.a===v||e.b===v)s+=pt.t==='*'?1:(pr[pt.t]>=5?2.5:.8);});
@@ -138,37 +110,41 @@ function bVal(v,pr){
 }
 /* лучший угол, где можно строить прямо сейчас */
 function bSpot(p){
-  const pr=bProd(p);let b=-1,bs=-1;
-  B.verts.forEach((V,v)=>{if(!vOk(v,p))return;const s=bVal(v,pr);if(s>bs){bs=s;b=v;}});
-  return b;
+  return bMemo('sp'+p,()=>{
+    const pr=bProd(p);let b=-1,bs=-1;
+    B.verts.forEach((V,v)=>{if(!vOk(v,p))return;const s=bVal(v,pr);if(s>bs){bs=s;b=v;}});
+    return b;
+  });
 }
 /* лучшая деревня под полис */
 function bCity(p){
-  let b=-1,bs=-1;
+  const W=bW();let b=-1,bs=-1;
   G.vo.forEach((o,v)=>{
     if(o!==p||G.vl[v]!==1||isT(v))return;
-    const s=B.verts[v].hs.reduce((x,h)=>x+(R.indexOf(G.hr[h])>=0?pipOf(G.hn[h])*BW[G.hr[h]]:0),0);
+    const s=B.verts[v].hs.reduce((x,h)=>x+(R.indexOf(G.hr[h])>=0?pipOf(G.hn[h])*W[G.hr[h]]:0),0);
     if(s>bs){bs=s;b=v;}
   });
   return b;
 }
-/* куда тянуть дорогу: ищем в 3 шагах лучший свободный угол и возвращаем первый участок пути */
+/* куда тянуть дорогу: лучший свободный угол в 3 шагах и первый участок пути к нему */
 function bPlan(p){
-  const pr=bProd(p),dist={},first={},q=[];let best=null;
-  B.verts.forEach((V,v)=>{if(G.vo[v]===p||(G.vo[v]<0&&vLinked(v,p))){dist[v]=0;q.push(v);}});
-  while(q.length){
-    const u=q.shift(),d=dist[u];
-    if(d>0&&vFree(u)){const val=bVal(u,pr)-d*1.5;if(!best||val>best.val)best={e:first[u],v:u,d:d,val:val};}
-    if(d>=3)continue;
-    B.verts[u].es.forEach(ei=>{
-      if(G.eo[ei]>=0)return;
-      const t=other(ei,u);if(dist[t]!==undefined||(G.vo[t]>=0&&G.vo[t]!==p))return;
-      if(d===0){if(!(eLand(ei)?eOk(ei,p):brOk(ei,p)))return;}
-      else if(!eLand(ei)&&!isBridge(ei))return;
-      dist[t]=d+1;first[t]=d===0?ei:first[u];q.push(t);
-    });
-  }
-  return best&&best.val>3?best:null;
+  return bMemo('pl'+p,()=>{
+    const pr=bProd(p),dist={},first={},q=[];let best=null;
+    B.verts.forEach((V,v)=>{if(G.vo[v]===p||(G.vo[v]<0&&vLinked(v,p))){dist[v]=0;q.push(v);}});
+    while(q.length){
+      const u=q.shift(),d=dist[u];
+      if(d>0&&vFree(u)){const val=bVal(u,pr)-d*1.5;if(!best||val>best.val)best={e:first[u],v:u,d:d,val:val};}
+      if(d>=3)continue;
+      B.verts[u].es.forEach(ei=>{
+        if(G.eo[ei]>=0)return;
+        const t=other(ei,u);if(dist[t]!==undefined||(G.vo[t]>=0&&G.vo[t]!==p))return;
+        if(d===0){if(!(eLand(ei)?eOk(ei,p):brOk(ei,p)))return;}
+        else if(!eLand(ei)&&!isBridge(ei))return;
+        dist[t]=d+1;first[t]=d===0?ei:first[u];q.push(t);
+      });
+    }
+    return best&&best.val>3?best:null;
+  });
 }
 /* участок, который сильнее всего удлиняет самую длинную дорогу */
 function bLong(p){
@@ -182,26 +158,59 @@ function bLong(p){
 }
 /* ближайшая цель покупки — под неё бот копит и торгуется */
 function bGoal(p){
-  const P=G.players[p],c=[];
-  if(pcsLeft(p,'post')>0&&bSpot(p)>=0)c.push(COST.post);
-  if(pcsLeft(p,'dome')>0&&upCount(p)>0)c.push(COST.dome);
-  if(!c.length){
-    const pl=pcsLeft(p,'route')>0&&pcsLeft(p,'post')>0?bPlan(p):null;
-    c.push(pl?(eLand(pl.e)?COST.route:COST.bridge):COST.tech);
-  }
-  c.sort((a,b)=>bMiss(P,a)-bMiss(P,b));
-  return c[0];
+  return bMemo('go'+p,()=>{
+    const P=G.players[p],c=[];
+    if(pcsLeft(p,'dome')>0&&upCount(p)>0)c.push(COST.dome);
+    if(pcsLeft(p,'post')>0&&bSpot(p)>=0)c.push(COST.post);
+    if(!c.length){
+      const pl=pcsLeft(p,'route')>0&&pcsLeft(p,'post')>0?bPlan(p):null;
+      c.push(pl?(eLand(pl.e)?COST.route:COST.bridge):COST.tech);
+    }
+    c.sort((a,b)=>bMiss(P,a)-bMiss(P,b));
+    return c[0];
+  });
 }
 
-/* ===== 3. РЕШЕНИЯ БОТА ===== */
-const bSig=()=>G.logN+'|'+(G.un?G.un.n:0)+'|'+G.phase+'|'+G.cur+'|'+(G.offer?G.offer.id:'')+'|'+G.players.map(q=>tot(q)).join(',');
+/* ===== 3. КТО ВРАГ И КТО СОЮЗНИК ===== */
+/* главный противник. В одиночной игре это человек, пока он лидирует или отстаёт не больше чем на очко;
+   если человек сильно отстал — боты грызутся между собой и бьют лидера */
+function bEnemy(p){
+  return bMemo('en'+p,()=>{
+    let lead=-1,top=-1;
+    G.players.forEach((q,i)=>{if(i===p||q.out)return;const s=score(i,false);if(s>top){top=s;lead=i;}});
+    if(net.mode==='bot'){
+      const h=net.me,H=G.players[h];
+      if(H&&!H.out&&h!==p){
+        let tb=0;G.players.forEach((q,i)=>{if(isBot(i)&&!q.out)tb=Math.max(tb,score(i,false));});
+        if(score(h,false)>=tb-1)return h;
+      }
+    }
+    return lead;
+  });
+}
+/* союзник: другой бот, пока общая цель — человек */
+const bAlly=(p,i)=>net.mode==='bot'&&i!==p&&isBot(i)&&!G.players[i].out&&bEnemy(p)===net.me;
+/* насколько выгодно вредить игроку o */
+function bHate(p,o){
+  if(bAlly(p,o))return .12;
+  if(o===bEnemy(p))return 2.2;
+  return 1+Math.max(0,score(o,false)-score(p,false))*.25;
+}
+
+/* ===== 4. РЕШЕНИЯ ===== */
 /* сделать действие и сказать, изменилось ли что-нибудь */
 function bDo(p,a){const s=bSig();dispatch(p,a);return bSig()!==s;}
 function bSetup(p){
   const pr=bProd(p);
   if(G.sub==='post'){
     let b=-1,bs=-1;
-    B.verts.forEach((V,v)=>{if(!vOk(v,p))return;const s=bVal(v,pr)+Math.random()*.3;if(s>bs){bs=s;b=v;}});
+    B.verts.forEach((V,v)=>{
+      if(!vOk(v,p))return;
+      let s=bVal(v,pr)+Math.random()*.3,fut=0;      /* fut — куда можно будет расшириться отсюда */
+      V.es.forEach(e1=>{const a=other(e1,v);if(G.vo[a]>=0)return;B.verts[a].es.forEach(e2=>{const u=other(e2,a);if(u!==v&&vFree(u))fut=Math.max(fut,bVal(u,pr));});});
+      s+=fut*.2;
+      if(s>bs){bs=s;b=v;}
+    });
     return {t:'post',v:b};
   }
   let be=-1,bs=-1e9;
@@ -219,30 +228,42 @@ function bPerk(p){
   return n>=3?'double':pick(['trade','cheat','double','dog']);
 }
 function bWeak(p){
-  let bs=7,bv=0;
+  const W=bW();let bs=7,bv=0;
   for(let s=2;s<=12;s++){
     if(s===7)continue;
-    const g=wkGain(p,s);let v=0;R.forEach(r=>{v+=g[r]*BW[r];});
+    const g=wkGain(p,s);let v=0;R.forEach(r=>{v+=g[r]*W[r];});
     if(v>bv){bv=v;bs=s;}
   }
   return bs;
 }
-/* разбойник: бьём по самой доходной клетке лидеров, свои клетки не трогаем */
+/* разбойник: самая доходная клетка главного противника; заодно смотрим, у кого украсть нужное */
 function bRob(p){
-  const my=score(p,false);let bh=-1,bs=-1e9,any=-1;
+  const P=G.players[p],g=bGoal(p),need=R.filter(r=>P.res[r]<(g[r]||0));
+  let bh=-1,bs=-1e9,any=-1;
   B.hexes.forEach((hx,h)=>{
     if(!isLand(h)||h===G.rob)return;
     if(any<0)any=h;
-    if(typeof dogHex==='function'&&dogHex(h,p))return;
-    let s=Math.random()*.2;
+    if(dogHex(h,p))return;
+    let s=Math.random()*.2,own=false;const seen={};
     hx.vs.forEach(v=>{
       const o=G.vo[v];if(o<0)return;
-      if(o===p){s-=50;return;}
-      s+=pipOf(G.hn[h])*G.vl[v]*(1+Math.max(0,score(o,false)-my)*.25)+(tot(G.players[o])>0?.5:0);
+      if(o===p){own=true;return;}
+      const k=bHate(p,o);
+      s+=pipOf(G.hn[h])*G.vl[v]*k;
+      if(!seen[o]){
+        seen[o]=1;const Q=G.players[o],n=tot(Q);
+        if(n>0){let hit=0;need.forEach(r=>{hit+=Q.res[r];});s+=(.6+1.2*hit/n)*k;}
+      }
     });
+    if(own)s-=60;
     if(s>bs){bs=s;bh=h;}
   });
   return bh>=0?bh:any;
+}
+function bSteal(p){
+  const P=G.players[p],g=bGoal(p),need=R.filter(r=>P.res[r]<(g[r]||0));
+  const f=i=>{const Q=G.players[i],n=tot(Q)||1;let hit=0;need.forEach(r=>{hit+=Q.res[r];});return bHate(p,i)*(.4+hit/n);};
+  return G.victims.slice().sort((a,b)=>f(b)-f(a))[0];
 }
 /* сброс на семёрке: оставляем то, что нужно для ближайшей цели */
 function bDiscard(i){
@@ -272,15 +293,24 @@ function bRoad(p,free){
   if(free){for(let e=0;e<B.edges.length;e++)if(eLand(e)&&eOk(e,p))return {t:'route',e:e};}
   return null;
 }
+/* рывок за самой длинной дорогой: если хватает на 1–2 участка и этого достаточно — берём +2 очка */
+function bRace(p){
+  if(G.longest===p||pcsLeft(p,'route')<=0)return null;
+  const P=G.players[p],k=Math.min(P.res.b,P.res.t,2,pcsLeft(p,'route'));if(k<1)return null;
+  let top=4;G.players.forEach((q,i)=>{if(i!==p&&!q.out)top=Math.max(top,q.len||0);});
+  if(longestOf(p)+k<=top)return null;
+  const e=bLong(p);return e>=0?{t:'route',e:e}:null;
+}
 /* карты развития: играем, когда это что-то даёт */
 function bCard(p){
-  const P=G.players[p],has=k=>P.cards.indexOf(k)>=0;
+  const P=G.players[p],has=k=>P.cards.indexOf(k)>=0,en=bEnemy(p);
   if(G.played)return null;
   if(has('up')&&upCount(p)>0&&pcsLeft(p,'dome')>0)return {t:'card',k:'up',v:bCity(p)};
   if(has('scout')){
     const hit=G.hn[G.rob]>0&&B.hexes[G.rob].vs.some(v=>G.vo[v]===p);
     const army=G.fleet!==p&&P.scouts+1>=3&&(G.fleet<0||P.scouts+1>G.players[G.fleet].scouts);
-    if(hit||army||Math.random()<.3)return {t:'card',k:'scout'};
+    const rich=en>=0&&tot(G.players[en])>=5;
+    if(hit||army||rich||Math.random()<.4)return {t:'card',k:'scout'};
   }
   const g=bGoal(p);
   if(has('supply')){
@@ -294,46 +324,56 @@ function bCard(p){
   if(has('mono')){
     let br='',bn=0;
     R.forEach(r=>{
-      let n=0;G.players.forEach((q,i)=>{if(i!==p)n+=q.res[r];});
-      const w=n+((g[r]||0)>P.res[r]?1.5:0);
+      let n=0,w=0;
+      G.players.forEach((q,i)=>{if(i===p||!q.res[r])return;n+=q.res[r];w+=q.res[r]*(i===en?1.5:bAlly(p,i)?.4:1);});
+      if((g[r]||0)>P.res[r])w+=1.5;
       if(n>0&&w>bn){bn=w;br=r;}
     });
     if(br&&bn>=3)return {t:'card',k:'mono',r:br};
   }
   if(has('routes')&&pcsLeft(p,'route')>=2&&bRoad(p,true))return {t:'card',k:'routes'};
-  if(has('skip')){
-    let b=-1,bs=-1;
-    G.players.forEach((q,i)=>{if(i===p||q.out||q.skip)return;const s=score(i,false);if(s>bs){bs=s;b=i;}});
-    if(b>=0&&bs>=score(p,false))return {t:'card',k:'skip',who:b};
-  }
+  if(has('skip')&&en>=0&&!G.players[en].skip&&score(en,false)>=score(p,false)-1)return {t:'card',k:'skip',who:en};
   return null;
 }
 
-/* ===== 4. ОБМЕНЫ ===== */
-/* отвечаем на чужое предложение: берём, если оно приближает к цели, и не помогаем тому, кто вот-вот победит */
+/* ===== 5. ОБМЕНЫ ===== */
+/* ответ на чужое предложение: союзнику помогаем, с главным противником — только с наваром */
 function bAnswer(i){
-  const o=G.offer,P=G.players[i];
-  if(!can(P,o.get)||score(G.cur,false)>=(G.goal||10)-2)return false;
+  const o=G.offer,P=G.players[i],own=G.cur;
+  if(!can(P,o.get))return false;
   const g=bGoal(i),sim={res:Object.assign({},P.res)};
   R.forEach(r=>{sim.res[r]+=(o.give[r]||0)-(o.get[r]||0);});
-  const before=bMiss(P,g),after=bMiss(sim,g);
-  return after<before||(after===before&&sumR(o.give)>sumR(o.get));
+  const before=bMiss(P,g),after=bMiss(sim,g),gn=sumR(o.give),ln=sumR(o.get);
+  if(bAlly(i,own))return after<=before&&gn>=ln&&ln<=2;
+  if(score(own,false)>=(G.goal||10)-2)return false;
+  if(own===bEnemy(i))return after<=before&&gn>ln;
+  return after<before||(after===before&&gn>ln);
 }
-/* своё предложение: не хватает одной карты, а лишнее есть (раз за ход) */
+/* своё предложение (раз за ход): либо мне не хватает одной карты, либо её не хватает союзнику, а у меня лишняя */
 function bOffer(p){
-  if(BOT.offTurn[p]===G.id+'|'+G.turns)return null;
-  const P=G.players[p],g=bGoal(p);
-  if(bMiss(P,g)!==1)return null;
-  const x=R.filter(r=>P.res[r]<(g[r]||0))[0];
-  if(!G.players.some((q,i)=>i!==p&&!q.out&&q.res[x]>0))return null;
-  let y='',ys=0;
-  R.forEach(r=>{const s=P.res[r]-(g[r]||0);if(r!==x&&s>ys){ys=s;y=r;}});
-  if(!y)return null;
-  BOT.offTurn[p]=G.id+'|'+G.turns;BOT.offAt=Date.now();
-  const give={},get={};give[y]=ys>=3?2:1;get[x]=1;
+  const tk=G.id+'|'+G.turns;if(BOT.offTurn[p]===tk)return null;
+  const P=G.players[p],g=bGoal(p),sur=(Q,c,r)=>Q.res[r]-(c[r]||0);
+  let give=null,get=null,kind='own';
+  if(bMiss(P,g)===1){
+    const x=R.filter(r=>P.res[r]<(g[r]||0))[0];
+    if(G.players.some((q,i)=>i!==p&&!q.out&&q.res[x]>0)){
+      let y='',ys=0;R.forEach(r=>{const s=sur(P,g,r);if(r!==x&&s>ys){ys=s;y=r;}});
+      if(y){give={};get={};give[y]=ys>=3?2:1;get[x]=1;}
+    }
+  }
+  for(let i=0;i<G.players.length&&!give;i++){
+    if(!bAlly(p,i))continue;
+    const A=G.players[i],ga=bGoal(i);if(bMiss(A,ga)!==1)continue;
+    const x=R.filter(r=>A.res[r]<(ga[r]||0))[0];if(sur(P,g,x)<1)continue;
+    let y='',ys=0;R.forEach(r=>{const s=sur(A,ga,r);if(r!==x&&s>ys){ys=s;y=r;}});
+    if(!y)continue;
+    give={};get={};give[x]=1;get[y]=1;kind='ally';
+  }
+  if(!give)return null;
+  BOT.offTurn[p]=tk;BOT.offAt=Date.now();BOT.offKind=kind;
   return {t:'offer',give:give,get:get};
 }
-/* обмен с банком — только если после него цель действительно становится по карману */
+/* обмен с банком — только если после него цель становится по карману */
 function bBank(p){
   const P=G.players[p],g=bGoal(p),m=bMiss(P,g);if(!m)return null;
   const sur={};let cnt=0;
@@ -346,8 +386,19 @@ function bBank(p){
   const give={},get={};give[y]=rate(p,y);get[x]=1;
   return {t:'bankm',give:give,get:get};
 }
+/* на руках больше, чем переживёт семёрка (или скоро «Потеря потерь») — превращаем лишнее в нужное */
+function bDump(p){
+  const P=G.players[p];
+  if(tot(P)<=(G.lim||7)&&!evOn('loss'))return null;
+  const g=bGoal(p),x=R.filter(r=>P.res[r]<(g[r]||0)&&bankLeft(r)>0)[0];if(!x)return null;
+  let y='',yb=0;
+  R.forEach(r=>{const k=rate(p,r),s=P.res[r]-(g[r]||0);if(s>=k&&s>yb){yb=s;y=r;}});
+  if(!y)return null;
+  const give={},get={};give[y]=rate(p,y);get[x]=1;
+  return {t:'bankm',give:give,get:get};
+}
 
-/* ===== 5. ГОНЦЫ, ВОИНЫ, МОЛНИЯ ===== */
+/* ===== 6. ГОНЦЫ, ВОИНЫ, МОЛНИЯ ===== */
 /* путь юнита до лучшей цели: val(угол) — насколько цель хороша; возвращает первый шаг */
 function bUnitPath(p,k,val,maxd){
   const U=G.un,cur=U[k][p],dist={},first={},q=[];let best=null;
@@ -366,14 +417,14 @@ function bUnitPath(p,k,val,maxd){
   }
   return best;
 }
-/* воин идёт к ближайшей ценной постройке: полисы и дома лидера — в первую очередь */
+/* воин идёт на постройки главного противника; союзников не трогает */
 function bWar(p){
   const U=G.un,P=G.players[p];
   if(!U||!(G.add||{}).war||!can(P,COST.war))return null;
-  const my=score(p,false),goal=G.goal||10;
+  const goal=G.goal||10;
   const path=bUnitPath(p,'w',v=>{
-    const o=G.vo[v];if(o<0||o===p)return 0;
-    const so=score(o,false);return G.vl[v]+(so>=my?1:0)+(so>=goal-2?3:0);
+    const o=G.vo[v];if(o<0||o===p||bAlly(p,o))return 0;
+    return G.vl[v]*bHate(p,o)+(score(o,false)>=goal-2?3:0);
   },4);
   if(!path)return null;
   const steps=Math.min(Math.floor(P.res.w/2),Math.floor(P.res.s/2));
@@ -385,7 +436,7 @@ function bDefend(p){
   const U=G.un,P=G.players[p];if(!U)return null;
   let foe=-1,fv=-1;
   U.w.forEach((v,i)=>{
-    if(foe>=0||v<0||i===p)return;
+    if(foe>=0||v<0||i===p||bAlly(p,i))return;
     if(B.verts[v].es.some(e=>G.vo[other(e,v)]===p)){foe=i;fv=v;}
   });
   if(foe<0)return null;
@@ -394,32 +445,35 @@ function bDefend(p){
   const cur=U.w[p];
   if(cur<0)return unMoves(p,'w').indexOf(fv)>=0?{t:'unit',k:'w',v:fv}:null;
   if(B.verts[cur].es.some(e=>other(e,cur)===fv))return {t:'unit',k:'w',v:fv};
-  return typeof unDrop==='function'?{t:'unitx',k:'w'}:null;     /* свой воин далеко — распускаем, чтобы выслать нового прямо к врагу */
+  return {t:'unitx',k:'w'};                         /* свой воин далеко — распускаем, чтобы выслать нового прямо к врагу */
 }
 /* гонец — когда дорогами до хорошего места не дотянуться, а пшеница и овцы есть */
 function bRun(p){
   const U=G.un,P=G.players[p];
   if(!U||!(G.add||{}).run||pcsLeft(p,'post')<=0||!can(P,COST.run))return null;
   const cur=U.r[p];
-  if(cur>=0&&vFree(cur))return null;                 /* уже стоит на месте стройки — ждёт ресурсов */
+  if(cur>=0&&vFree(cur))return null;                /* уже стоит на месте стройки — ждёт ресурсов */
   if(bSpot(p)>=0)return null;
   const pr=bProd(p),path=bUnitPath(p,'r',v=>vFree(v)?Math.max(0,bVal(v,pr)-3):0,3);
   if(!path)return null;
   if(cur<0&&(path.d>2||P.res.w<path.d||P.res.s<path.d||(P.res.b>=1&&P.res.t>=1&&bPlan(p))))return null;
   return {t:'unit',k:'r',v:path.v};
 }
-/* молния: по воину у своих стен или по самой длинной дороге лидера */
+/* молния: по чужому воину рядом, по гонцу противника у хорошего места, по длинной дороге противника */
 function bBolt(p){
   const P=G.players[p];
   if(!myTemples(p).length||boltsLeft(p)<=0||!can(P,COST.bolt)||P.res.s<3)return null;
-  const U=G.un;
-  if(U)for(let i=0;i<U.w.length;i++){
-    const v=U.w[i];if(v<0||i===p)continue;
-    const near=B.verts[v].es.some(e1=>{const a=other(e1,v);return G.vo[a]===p||B.verts[a].es.some(e2=>G.vo[other(e2,a)]===p);});
-    if(near||G.vo[v]===p)return {t:'boltu',k:'w',who:i};
+  const U=G.un,en=bEnemy(p);
+  if(U){
+    for(let i=0;i<U.w.length;i++){
+      const v=U.w[i];if(v<0||i===p||bAlly(p,i))continue;
+      const near=B.verts[v].es.some(e1=>{const a=other(e1,v);return G.vo[a]===p||B.verts[a].es.some(e2=>G.vo[other(e2,a)]===p);});
+      if(near||G.vo[v]===p)return {t:'boltu',k:'w',who:i};
+    }
+    if(en>=0&&U.r[en]>=0&&vFree(U.r[en]))return {t:'boltu',k:'r',who:en};
   }
   const h=G.longest;
-  if(h>=0&&h!==p&&score(h,false)>=score(p,false)){
+  if(h>=0&&h!==p&&!bAlly(p,h)&&(h===en||score(h,false)>=score(p,false))){
     let be=-1,bl=longestOf(h);
     G.eo.forEach((o,e)=>{if(o!==h)return;G.eo[e]=-1;const l=longestOf(h);G.eo[e]=h;if(l<bl){bl=l;be=e;}});
     if(be>=0&&(bl<5||bl<=(P.len||0)))return {t:'bolt',e:be};
@@ -427,13 +481,14 @@ function bBolt(p){
   return null;
 }
 
-/* ===== 6. ГЛАВНЫЙ ЦИКЛ ===== */
+/* ===== 7. ГЛАВНЫЙ ЦИКЛ ===== */
 /* один шаг в свой ход: что выгоднее всего прямо сейчас */
 function bMain(p){
   const P=G.players[p];let a;
   if(G.free>0&&(a=bRoad(p,true))&&a.t==='route'&&bDo(p,a))return;
   if((a=bDefend(p))&&bDo(p,a))return;
   if((a=bCard(p))&&bDo(p,a))return;
+  if((a=bRace(p))&&bDo(p,a))return;
   if(pcsLeft(p,'dome')>0&&upCount(p)>0&&can(P,COST.dome)&&bDo(p,{t:'dome',v:bCity(p)}))return;
   const sp=pcsLeft(p,'post')>0?bSpot(p):-1;
   if(sp>=0){
@@ -448,17 +503,17 @@ function bMain(p){
   if((a=bBank(p))&&bDo(p,a))return;
   const g=bGoal(p);
   if(G.deck.length&&can(P,COST.tech)&&(g===COST.tech||bMiss(P,g)>1||tot(P)>=(G.lim||7)||evOn('loss'))&&bDo(p,{t:'buy'}))return;
+  if((a=bDump(p))&&bDo(p,a))return;
   dispatch(p,{t:'end'});
 }
-/* иногда боты кидаются какашками — в человека или друг в друга */
+/* иногда боты кидаются: в одиночной игре чаще всего в человека */
 function botFun(now){
-  if(typeof funStep!=='function')return;
   if(!BOT.funAt){BOT.funAt=now+30000+Math.random()*60000;return;}
   if(now<BOT.funAt)return;
   BOT.funAt=now+45000+Math.random()*75000;
   const bs=[];G.players.forEach((q,i)=>{if(isBot(i)&&!q.out)bs.push(i);});if(!bs.length)return;
-  const b=pick(bs),vs=[];
-  G.vo.forEach((o,v)=>{if(o>=0&&o!==b)vs.push(v);});
+  const b=pick(bs),hu=net.mode==='bot'&&Math.random()<.7?net.me:-1,vs=[];
+  G.vo.forEach((o,v)=>{if(o>=0&&o!==b&&(hu<0||o===hu))vs.push(v);});
   if(vs.length)dispatch(b,{t:'fun',e:Math.random()<.6?'💩':pick(['🍅','🥚','🌹']),v:pick(vs)});
 }
 function botAct(){
@@ -477,12 +532,12 @@ function botAct(){
       dispatch(i,{t:bAnswer(i)?'accept':'decline'});return;
     }
     if(!isBot(own))return;
-    const wait=G.players.some((q,i)=>i!==own&&!isBot(i)&&!q.out&&o.yes.indexOf(i)<0&&o.no.indexOf(i)<0);
-    if(wait&&now-BOT.offAt<6000)return;                           /* человеку — 6 секунд на ответ */
-    if(o.yes.length){
-      const who=o.yes.slice().sort((a,b)=>score(a,false)-score(b,false))[0];
-      dispatch(own,{t:'confirm',who:who});
-    }else dispatch(own,{t:'cancel'});
+    const wait=BOT.offKind!=='ally'&&G.players.some((q,i)=>i!==own&&!isBot(i)&&!q.out&&o.yes.indexOf(i)<0&&o.no.indexOf(i)<0);
+    if(wait&&now-BOT.offAt<6000)return;                           /* людям — 6 секунд на ответ */
+    const rank=i=>bAlly(own,i)?0:i===bEnemy(own)?2:1;
+    const who=o.yes.slice().sort((a,b)=>rank(a)-rank(b)||score(a,false)-score(b,false))[0];
+    if(who===undefined||(rank(who)===2&&(BOT.offKind==='ally'||score(who,false)>=(G.goal||10)-2)))dispatch(own,{t:'cancel'});
+    else dispatch(own,{t:'confirm',who:who});
     return;
   }
   const p=G.cur;
@@ -491,7 +546,7 @@ function botAct(){
   else if(ph==='perk')dispatch(p,{t:'perk',k:bPerk(p)});
   else if(ph==='wpick')dispatch(p,{t:'wroll',s:bWeak(p)});
   else if(ph==='rob')dispatch(p,{t:'rob',h:bRob(p)});
-  else if(ph==='steal')dispatch(p,{t:'steal',who:G.victims.slice().sort((a,b)=>tot(G.players[b])-tot(G.players[a]))[0]});
+  else if(ph==='steal')dispatch(p,{t:'steal',who:bSteal(p)});
   else if(ph==='main'){
     const tk=G.id+'|'+G.turns;if(BOT.turn!==tk){BOT.turn=tk;BOT.acts=0;}
     if(++BOT.acts>60){dispatch(p,{t:'end'});return;}              /* страховка от зацикливания */
@@ -504,52 +559,3 @@ function botTick(){
   catch(e){try{if(G&&G.phase==='main'&&isBot(G.cur))dispatch(G.cur,{t:'end'});}catch(e2){}}
 }
 setInterval(botTick,700);
-render();
-/* ===== 7. ПОСЛЕДНИЕ ИГРЫ: доигранные партии пишутся в общую базу, в меню видно 20 последних ===== */
-function histPost(){
-  const base=dbBase();if(!base)return;
-  const rec={t:Date.now(),map:MAPS[G.map]?MAPS[G.map].n:'',mode:net.mode,goal:G.goal||10,turns:G.turns||0,w:G.winner,
-    ps:G.players.map((p,i)=>({n:p.name,c:p.c,s:score(i,true),b:isBot(i)?1:0,o:p.out?1:0}))};
-  fetch(base+'/rooms/hist.json',{method:'POST',body:JSON.stringify(rec)}).catch(()=>{});
-}
-/* запись делает тот, кто ведёт партию (хозяин комнаты или одиночный игрок), один раз */
-const syncH=sync;
-sync=function(){
-  if(G&&G.phase==='over'&&!G.hs&&net.mode!=='join'){G.hs=1;try{histPost();}catch(e){}}
-  syncH();
-};
-const HS={load:false,err:'',list:[]};
-function histOpen(){
-  ui.menu='hist';HS.load=true;HS.err='';render();
-  const base=dbBase();
-  if(!base){HS.load=false;HS.err='Не указан адрес базы';render();return;}
-  fetch(base+'/rooms/hist.json?orderBy=%22%24key%22&limitToLast=20',{cache:'no-store'})
-    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-    .then(d=>{
-      HS.list=d?Object.keys(d).sort().reverse().map(k=>d[k]).filter(x=>x&&x.ps):[];
-      HS.load=false;if(ui.menu==='hist')render();
-    })
-    .catch(()=>{HS.load=false;HS.err='Не удалось загрузить — проверь интернет';if(ui.menu==='hist')render();});
-}
-function histHTML(){
-  const MODE={host:'онлайн',bot:'с ботами',local:'один телефон'};
-  let h='<div class="menu"><div class="mea"></div><h1>Последние игры</h1>';
-  if(HS.load)h+='<p class="sub">Загружаю…</p>';
-  else if(HS.err)h+='<p class="sub">'+esc(HS.err)+'</p>';
-  else if(!HS.list.length)h+='<p class="sub">Пока никто не доиграл ни одной партии.</p>';
-  else h+='<div class="hgl">'+HS.list.map(g=>{
-    const ps=(g.ps||[]).slice().sort((a,b)=>(+b.s||0)-(+a.s||0)),w=g.ps[g.w],d=new Date(+g.t||0);
-    const when=d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    return '<div class="hg"><div class="hgh"><b>🏆 '+esc(w?w.n:'—')+'</b><span>'+esc(when)+'</span></div>'
-      +'<div class="hgm">'+esc(g.map||'')+' · '+(MODE[g.mode]||'')+' · до '+(+g.goal||10)+' · ходов '+(+g.turns||0)+'</div>'
-      +'<div class="hgp">'+ps.map(p=>'<span><i class="dot" style="background:'+(PC[+p.c]||'#888')+'"></i>'+esc(p.n)+(p.b?' 🤖':'')+' — <b>'+(+p.s||0)+'</b>'+(p.o?' (выбыл)':'')+'</span>').join('')+'</div></div>';
-  }).join('')+'</div>';
-  return h+btn('Обновить','histOpen()',!HS.load)+btn('← Назад',"setMenu('main')",1)+'</div>';
-}
-const menuHTMLH=menuHTML;
-menuHTML=function(){
-  if(ui.menu==='hist')return histHTML();
-  const h=menuHTMLH();
-  return ui.menu==='main'?h.replace('<div class="ver">',btn('Последние игры','histOpen()',1)+'<div class="ver">'):h;
-};
-render();
