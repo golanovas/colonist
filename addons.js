@@ -1,8 +1,10 @@
 'use strict';
 /* =====================================================================
-   ДОПОЛНЕНИЯ-2 К «БОЛИ СЕРЁГИ». Подключается ПОСЛЕ game.js и events.js.
+   ДОПОЛНЕНИЯ: защита слабых, гонцы и воины, стартовые приколы, кидалки, снос.
+   Подключается после game.js и events.js.
+   Здесь только данные и свои функции. Функции ядра меняет один файл — rules.js.
    1 общее · 2 защита слабых · 3 гонцы и воины · 4 стартовые приколы
-   5 встройка в правила · 6 интерфейс
+   5 кидалки · 6 снос своей постройки · 7 интерфейс
    ===================================================================== */
 
 /* ===== 1. ОБЩЕЕ ===== */
@@ -12,18 +14,18 @@ ADDONS.push(
   {k:'war',n:'Воины',d:'воин ходит по чужим дорогам и разрушает постройки'},
   {k:'perk',n:'Стартовые приколы',d:'после расстановки каждый выбирает себе бонус'}
 );
-COST.run={w:1,s:1};COST.war={w:2,s:2};
+COST.run={w:1,s:1};COST.war={w:2,s:2};COST.raze={};
 MODE_ASK.run='куда идёт гонец? Каждый шаг — пшеница и овца';
 MODE_ASK.war='куда идёт воин? Каждый шаг — 2 пшеницы и 2 овцы';
-const newGameA=newGame;
-newGame=function(list){
-  newGameA(list);
+MODE_ASK.raze='какую свою постройку снести?';
+/* что дополнения добавляют в новую партию */
+function adNew(){
   const A=G.add||{},neg=()=>G.players.map(()=>-1);
   G.cy={c:0,cs:0,t:-1,last:-1};                       /* счётчик кругов, общий для всех дополнений */
   if(A.weak)G.wk={c:0,who:-1,last:-1,n:0};            /* who — кто сейчас под защитой */
   if(A.run||A.war)G.un={r:neg(),w:neg(),fx:[],n:0};   /* r/w — на каком углу стоит гонец/воин игрока */
   if(A.perk){G.pk=1;G.s2=neg();}                      /* s2 — где стоит вторая стартовая деревня */
-};
+}
 /* на каком ходу (как на экране) начнётся круг nc */
 function cyTurnOf(nc){const C=G.cy,a=alive();return C.c<1?a*(nc-1)+1:(C.cs||0)+a*(nc-C.c)+1;}
 /* раз в ход: считаем круги, выбираем слабого, выдаём карту шулеру */
@@ -43,8 +45,6 @@ function adTurn(){
     if(P.pk==='cheat'&&P.tn===2&&G.deck.length){P.fresh.push(G.deck.pop());log(P.name+' достаёт карту развития из рукава — шулер',G.cur);}
   }
 }
-const evTurnA=evTurn;
-evTurn=function(){evTurnA();adTurn();};
 
 /* ===== 2. ЗАЩИТА СЛАБЫХ ===== */
 const ANGEL='<ellipse cx="24" cy="7" rx="7" ry="2.4" fill="none" stroke="#f2c14e" stroke-width="2"/><path d="M17 20 Q4 12 5 30 Q11 27 17 30 Z" fill="#eaf4ff" stroke="#0b1d2d" stroke-width="1.6" stroke-linejoin="round"/><path d="M31 20 Q44 12 43 30 Q37 27 31 30 Z" fill="#eaf4ff" stroke="#0b1d2d" stroke-width="1.6" stroke-linejoin="round"/><circle cx="24" cy="15" r="5" fill="#e8c39e" stroke="#0b1d2d" stroke-width="1.6"/><path d="M17 22 Q24 19 31 22 L33 42 H15 Z" fill="#fbf7ec" stroke="#0b1d2d" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 26 L30 28.5 V34 Q30 38 24 40.5 Q18 38 18 34 V28.5 Z" fill="#7fb8ff" stroke="#0b1d2d" stroke-width="1.5" stroke-linejoin="round"/>';
@@ -83,9 +83,25 @@ function wkGain(m,s){
 }
 function wkPick(s){act({t:'wroll',s:s});}
 function wkInfo(){if(!G)return;ui.modal={type:'wk'};ui.fresh=true;ui.pop=false;ui.tab=null;render();}
+/* действие «выбрал число» */
+function wkStep(p,a){
+  const s=Math.floor(+a.s);
+  if(p!==G.cur||G.phase!=='wpick'||!(s>=2&&s<=12)||PRED)return;
+  rollDice(s);
+}
+function wkModalHTML(){
+  const W=G.wk,now=(G.turns||0)+1,nt=wkNextTurn(),c=wkRank(false);
+  let h='<div class="modal mid" onclick="if(event.target===this)closeModal()"><div class="sheet evs" style="--ec:#9fd0ff"><div class="mea"></div><svg viewBox="0 0 48 48" class="evci eva-rise">'+ANGEL+'</svg><h3 style="color:#9fd0ff">Защита слабых</h3>'
+    +'<div class="evpo">Кто отстал — тому Олимп пошлёт крылатого хранителя:\nон шепнёт костям число и сунет в руку малый дар.\nНе стыдись, что ты последний: и у слабого есть зрители,\nа удача любит тех, кому нужнее её жар.</div><ul class="evru">';
+  if(W.who>=0)h+='<li><b style="color:'+pcl(W.who)+'">'+esc(G.players[W.who].name)+'</b> под защитой: в свой ближайший ход получит случайный ресурс и сам выберет число на кубиках.</li>';
+  else if(c>=0)h+='<li>Сейчас самый слабый — <b style="color:'+pcl(c)+'">'+esc(G.players[c].name)+'</b> (очков '+score(c,false)+', построек и дорог '+wkBuilds(c)+', карт '+tot(G.players[c])+'). До выбора всё ещё может поменяться.</li>';
+  h+='<li>'+(W.who>=0?'Следующий выбор':'Окончательный выбор')+' — в начале хода <b>'+nt+'</b>'+(G.phase==='setup'?'':' (через '+hod(Math.max(1,nt-now))+')')+'.</li>'
+    +'<li>Слабого определяют так: меньше открытых очков → меньше построек → меньше карт на руках → случайно.</li>'
+    +'<li>Выбрать можно любое число от 2 до 12, в том числе семёрку. На выбор 20 секунд.</li></ul>';
+  return h+'<button style="width:100%;margin-top:10px" onclick="closeModal()">Закрыть</button></div></div>';
+}
 
 /* ===== 3. ГОНЦЫ И ВОИНЫ ===== */
-const unName=k=>k==='w'?'воин':'гонец';
 function unFx(o){const U=G.un;o.n=++U.n;U.fx.push(o);if(U.fx.length>8)U.fx.shift();}
 function unHasHome(i){
   if(G.vo.some(o=>o===i))return true;
@@ -205,145 +221,75 @@ function pkNext(){
 }
 function pkBegin(){G.cur=Math.max(0,G.players.findIndex(q=>!q.out));log('Игра началась!',-1,1);startTurn();}
 function pkPick(k){act({t:'perk',k:k});}
-setupNext=function(){
-  while(G.step<G.order.length&&G.players[G.order[G.step]].out)G.step++;
-  if(G.step>=G.order.length){if(!(G.pk&&pkNext()))pkBegin();}
-  else{G.cur=G.order[G.step];G.sub='post';}
-};
+/* действие «выбрал прикол» */
+function pkStep(p,a){
+  const P=G.players[p];
+  if(p!==G.cur||G.phase!=='perk'||!PERK[a.k]||P.pk)return;
+  P.pk=a.k;
+  log(P.name+' выбирает прикол «'+PERK[a.k].n+'»',p);
+  if(a.k==='double'){
+    const v=G.s2?G.s2[p]:-1,g=zero();
+    if(v>=0)B.verts[v].hs.forEach(h=>{const r=G.hr[h];if(R.indexOf(r)>=0&&bankLeft(r)>0){P.res[r]++;g[r]++;}});
+    if(sumR(g))log(P.name+' удваивает стартовые ресурсы: '+fmtT(g),p);
+  }
+  if(!pkNext())pkBegin();
+}
 
-/* ===== 5. ВСТРОЙКА В ПРАВИЛА ===== */
-/* бросок: force — число, которое выбрал подзащитный */
-rollDice=function(force){
-  const p=G.cur,P=G.players[p],W=G.wk;
-  if(!force&&W&&W.who===p&&!P.out){
-    W.who=-1;W.last=p;
-    const pool=R.filter(r=>bankLeft(r)>0),r=pool.length?pick(pool):'';
-    log(P.name+' под защитой ангела и сам выбирает число на кубиках',p,1);
-    if(r){P.res[r]++;log(P.name+' получает §'+r+'×1 — дар ангела',p);}
-    G.phase='wpick';return;
-  }
-  let a,b;
-  if(force){const lo=Math.max(1,force-6),hi=Math.min(6,force-1);a=lo+Math.floor(Math.random()*(hi-lo+1));b=force-a;}
-  else{
-    a=d6();b=d6();
-    if(evOn('luck')&&a+b!==7){
-      const s0=a+b,s1=s0<7?8-s0:20-s0,lo=Math.max(1,s1-6),hi=Math.min(6,s1-1);
-      a=lo+Math.floor(Math.random()*(hi-lo+1));b=s1-a;
-    }
-  }
-  G.dice=[a,b];G.rolls=(G.rolls||0)+1;G.short=[];G.rt=Date.now();
-  const s=a+b;
-  if(G.st)G.st.dice[s]++;
-  log(P.name+(force?' выбирает число: ':' бросает кости: ')+a+'+'+b+' = '+s,p,1);
-  if(s===7){
-    const lim=G.lim||7;
-    G.need=G.players.map(q=>!q.out&&tot(q)>lim?Math.floor(tot(q)/2):0);
-    G.ret='main';G.r7=1;G.phase=G.need.some(z=>z>0)?'discard':'rob';
-    return;
-  }
-  const dem={},got=G.players.map(()=>zero());let blocked='',evb=false;
-  R.forEach(r=>{dem[r]=G.players.map(()=>0);});
-  B.hexes.forEach((h,hi)=>{
-    if(G.hn[hi]!==s||!dem[G.hr[hi]])return;
-    if(evBlocks(hi)){if(h.vs.some(v=>G.vo[v]>=0))evb=true;return;}
-    if(hi===G.rob){if(h.vs.some(v=>G.vo[v]>=0))blocked=G.hr[hi];return;}
-    h.vs.forEach(v=>{if(G.vo[v]>=0)dem[G.hr[hi]][G.vo[v]]+=G.vl[v];});
-  });
-  const miss=[];
-  R.forEach(r=>{
-    const tt=dem[r].reduce((x,y)=>x+y,0),left=bankLeft(r);if(!tt)return;
-    if(tt<=left){dem[r].forEach((n,i)=>{got[i][r]=n;});}
-    else{
-      const who=[];dem[r].forEach((n,i)=>{if(n>0)who.push(i);});
-      if(who.length===1)got[who[0]][r]=Math.max(0,left);else G.short.push(r);
-      miss.push('§'+r);
-    }
-  });
-  let any=false;
-  got.forEach((g,i)=>{const n=sumR(g);if(!n)return;any=true;ST(i,'got',n);R.forEach(r=>{G.players[i].res[r]+=g[r];});log(G.players[i].name+' получает '+fmtT(g),i);});
-  if(!any)log('Никто ничего не получил');
-  if(miss.length)log('В банке не хватило '+miss.join(' '));
-  if(blocked)log('Разбойник не дал собрать §'+blocked);
-  if(evb)log('Событие «'+EV[G.ev.id].n+'» оставило клетки без урожая');
-  G.phase='main';
-};
-const stepA=step;
-step=function(p,a){
-  const P=G.players[p],t=a.t;
-  if(!P||P.out){stepA(p,a);return;}
-  if(t==='wroll'){
-    const s=Math.floor(+a.s);
-    if(p!==G.cur||G.phase!=='wpick'||!(s>=2&&s<=12)||PRED)return;
-    rollDice(s);return;
-  }
-  if(t==='perk'){
-    if(p!==G.cur||G.phase!=='perk'||!PERK[a.k]||P.pk)return;
-    P.pk=a.k;
-    log(P.name+' выбирает прикол «'+PERK[a.k].n+'»',p);
-    if(a.k==='double'){
-      const v=G.s2?G.s2[p]:-1,g=zero();
-      if(v>=0)B.verts[v].hs.forEach(h=>{const r=G.hr[h];if(R.indexOf(r)>=0&&bankLeft(r)>0){P.res[r]++;g[r]++;}});
-      if(sumR(g))log(P.name+' удваивает стартовые ресурсы: '+fmtT(g),p);
-    }
-    if(!pkNext())pkBegin();
-    return;
-  }
-  if(t==='unit'){unStep(p,a);return;}
-  if(t==='unitx'){unDrop(p,a);return;}
-  if(t==='boltu'){unBolt(p,a);return;}
-  if(t==='rob'&&G.phase==='rob'&&p===G.cur&&dogHex(a.h,p))return;
-  const s2=!!G.s2&&t==='post'&&G.phase==='setup'&&p===G.cur&&G.step>=G.players.length&&!!B.verts[a.v]&&G.vo[a.v]<0;
-  stepA(p,a);
-  if(s2&&G.vo[a.v]===p)G.s2[p]=a.v;
-  if(G.un&&(t==='post'||t==='temple'))unSettle();
-};
-/* свои таймеры: 30 с на выбор прикола, 20 с на выбор числа */
-const clockA=clock;
-clock=function(){
-  const ph=G.phase;
-  if(ph!=='perk'&&ph!=='wpick'){clockA();return;}
-  const k=ph==='perk'?'p'+G.cur:'w'+G.turns;
-  if(k===G.dk)return;
-  G.dk=k;G.dl=(!G.tt||PRED)?0:Date.now()+(ph==='perk'?30:20)*1000;
-};
-const onTimeoutA=onTimeout;
-onTimeout=function(){
-  if(G&&G.phase==='perk'){step(G.cur,{t:'perk',k:pick(Object.keys(PERK))});settle();sync();return;}
-  if(G&&G.phase==='wpick'){rollDice();settle();sync();return;}          /* не выбрал — бросок обычный */
-  onTimeoutA();
-};
-const rateA=rate;
-rate=function(p,r){
-  const x=rateA(p,r),P=G.players[p];
-  return P&&P.pk==='trade'&&(G.turns||0)<15?Math.min(x,3):x;
-};
-const pcsLeftA=pcsLeft;
-pcsLeft=function(p,k){return k==='run'||k==='war'?1:pcsLeftA(p,k);};
-/* строить можно и там, где стоит свой гонец; нельзя — где стоит чужой воин */
-const vOkA=vOk;
-vOk=function(v,p){
-  const U=G.un;
-  if(U){
-    if(U.w.some((x,i)=>x===v&&i!==p))return false;
-      if(G.phase==='main'&&U.r[p]===v&&vFree(v)){
-      const fs=evFs();
-      return !fs||!B.verts[v].es.some(ei=>fs.v[other(ei,v)]!==undefined);
-    }
-  }
-  return vOkA(v,p);
-};
-const dropPlayerA=dropPlayer;
-dropPlayer=function(i,why){
-  const pf=G.phase==='perk';
-  if(G.un){G.un.r[i]=-1;G.un.w[i]=-1;}
-  if(G.wk&&G.wk.who===i)G.wk.who=-1;
-  if(pf&&i===G.cur)G.cur=-1;                 /* чтобы ядро не начало обычный ход посреди выбора приколов */
-  dropPlayerA(i,why);
-  if(G.cur<0)G.cur=Math.max(0,G.players.findIndex(q=>!q.out));
-  if(pf&&G.phase==='perk'&&!pkNext())pkBegin();
-};
+/* ===== 5. КИДАЛКИ: в чате выбираешь снаряд, на карте — чужой дом. Раз в минуту, в любой момент ===== */
+const FUN=['💩','🍅','🥚','🌹'],FUN_CD=60000,FUNC={'💩':'#5c2f0c','🍅':'#ff2d2d','🥚':'#ffe600','🌹':'#ff3d9a'};
+let funAt=0,funPick=null,FUNP={id:null,n:0},FUNL=null,FUNH=null;
+function funStep(p,a){
+  const P=G.players[p],to=B.verts[a.v]?G.vo[a.v]:-1,T=G.players[to];
+  if(!P||!T||to===p||FUN.indexOf(a.e)<0)return;
+  if(!G.fun)G.fun={n:0,list:[],at:{}};
+  const F=G.fun;
+  if(!PRED){const now=Date.now();if(now-(F.at[p]||0)<FUN_CD-5000)return;F.at[p]=now;}
+  F.n++;F.list.push({n:F.n,p:p,to:to,e:a.e,v:a.v});if(F.list.length>6)F.list.shift();
+  log(P.name+' кидает '+a.e+' в дом игрока '+T.name,p);
+}
+const funWait=()=>FUN_CD-(Date.now()-funAt);
+/* шаг 1: выбрали снаряд в чате */
+function funChoose(e){
+  if(!G||G.phase==='over')return;
+  const w=funWait();
+  if(w>0)return toast('Кидаться можно раз в минуту — ещё '+Math.ceil(w/1000)+' с','note',1800);
+  const m=me();
+  if(!G.vo.some(o=>o>=0&&o!==m))return toast('На карте нет чужих домов','note');
+  funPick=e;ui.modal=null;ui.pop=false;ui.tab=null;
+  if(ui.chatOpen)closeChat();
+  render();
+}
+/* шаг 2: нажали на дом */
+function funHit(v){
+  const e=funPick;funPick=null;
+  if(!e||!G||G.phase==='over'||funWait()>0){render();return;}
+  funAt=Date.now();
+  act({t:'fun',e:e,v:v});
+}
+function funCancel(){funPick=null;render();}
 
-/* ===== 6. ИНТЕРФЕЙС ===== */
+/* ===== 6. СНОС СВОЕЙ ПОСТРОЙКИ: бесплатно, взамен 1 случайный ресурс (за полис — 2) ===== */
+const rzCount=p=>{let n=0;G.vo.forEach(o=>{if(o===p)n++;});return n;};
+function rzStep(p,a){
+  const P=G.players[p],v=a.v;
+  if(!P||P.out||p!==G.cur||G.phase!=='main'||!B.verts[v]||G.vo[v]!==p||rzCount(p)<2)return;
+  const lv=G.vl[v],tm=isT(v),g=zero();
+  G.vo[v]=-1;G.vl[v]=0;if(G.tm)delete G.tm[v];
+  if(G.un)unFx({t:'raze',v:v,c:P.c,l:lv,tm:tm?1:0});
+  if(!PRED)for(let i=0;i<lv;i++){
+    const pool=['t','b','s','w'].filter(r=>bankLeft(r)>0);
+    if(pool.length){const r=pick(pool);P.res[r]++;g[r]++;}
+  }
+  log(P.name+' сносит '+(tm?'свой храм':lv===2?'свой полис':'свою деревню')+(sumR(g)?' и получает '+fmtT(g):''),p);
+}
+/* нажали на свою постройку: переспрашиваем, чтобы случайный тык ничего не сломал */
+function tapRz(v){
+  const lv=G.vl[v],what=isT(v)?'храм':lv===2?'полис':'деревню';
+  if(!confirm('Снести '+what+'? Взамен получишь '+(lv===2?'2 случайных ресурса':'1 случайный ресурс')+' (дерево, кирпич, овца или пшеница). Вернуть постройку будет нельзя.'))return;
+  ui.mode=null;act({t:'raze',v:v});
+}
+
+/* ===== 7. ИНТЕРФЕЙС ===== */
 function unSVG(k,c,swim){
   const o='stroke="#0b1d2d" stroke-linejoin="round"';
   const item=k==='w'
@@ -412,10 +358,8 @@ function unPlay(f){
     tone(1400,.08,'square',.05);tone(95,.8,'sawtooth',.12,.03);tone(58,1,'square',.08,.1);
   }
 }
-const tapHTMLA=tapHTML;
-tapHTML=function(m,my){
-  let h=tapHTMLA(m,my);
-  if(!my)return h;
+/* что ещё можно нажать на поле: шаги гонца и воина, молния по ним, снос; клетки под псом убираем */
+function adTaps(h,m){
   const md=ui.mode,main=G.phase==='main',U=G.un;
   if(G.pk&&G.phase==='rob')B.hexes.forEach((hx,i)=>{
     if(dogHex(i,m))h=h.replace('<polygon points="'+HP+'" transform="translate('+hx.cx+','+hx.cy+')" class="hl tap" onclick="tapH('+i+')"/>','');
@@ -431,71 +375,56 @@ tapHTML=function(m,my){
     if(v<0||i===m)return;const q=unPos(k,i);
     h+='<circle cx="'+q[0]+'" cy="'+f1(q[1]-10)+'" r="17" class="spot foe" onclick="tapZU(\''+k+'\','+i+')"/>';
   }));
+  if(main&&md==='raze')G.vo.forEach((o,v)=>{
+    if(o!==m)return;const V=B.verts[v];
+    h+='<circle cx="'+V.x+'" cy="'+V.y+'" r="24" class="spot foe" onclick="tapRz('+v+')"/>';
+  });
   return h;
-};
-const askHTMLA=askHTML;
-askHTML=function(m,my,online,needMe,disc){
-  if(G.phase==='perk'||G.phase==='wpick'){
-    if(my)return '';
-    return '<div class="ask">'+esc(G.players[G.cur].name)+(G.phase==='perk'?' выбирает стартовый прикол':' под защитой ангела — выбирает число на кубиках')+'</div>';
+}
+/* кнопки во вкладке «Стройка»: гонец, воин, отпустить их, снести постройку */
+function adBuild(h,m,P,main){
+  const U=G.un,A=G.add||{};let x='';
+  if(U){
+    const bb=(key,k,name)=>{
+      const on=U[k][m]>=0,mv=main?unMoves(m,k).length:0;
+      return btn('<span class="lb">'+unIc(k)+name+'</span>'+costH(COST[key],P)+'<span class="bl">'+(on?'на карте · цена за шаг':'нет на карте · цена за шаг')+(main&&!mv?' · идти некуда':'')+'</span>',"setMode('"+key+"')",main&&can(P,COST[key])&&mv>0,'bbtn'+(ui.mode===key?' sel':''));
+    };
+    const xx=(k,name)=>U[k][m]>=0?btn(name,"unQuit('"+k+"')",main,'gn'):'';
+    const quit=(A.run?xx('r','Отпустить гонца'):'')+(A.war?xx('w','Распустить воина'):'');
+    x+='<div class="bgrid" style="margin-top:6px">'+(A.run?bb('run','r','Гонец'):'')+(A.war?bb('war','w','Воин'):'')+'</div>'
+      +(quit?'<div class="row" style="margin:6px 0 0">'+quit+'</div>':'');
   }
-  return askHTMLA(m,my,online,needMe,disc);
-};
-const buildPanelA=buildPanel;
-buildPanel=function(m,P,main,ups){
-  const h=buildPanelA(m,P,main,ups),U=G.un,A=G.add||{};
-  if(!U)return h;
-  const bb=(key,k,name)=>{
-    const on=U[k][m]>=0,mv=main?unMoves(m,k).length:0;
-    return btn('<span class="lb">'+unIc(k)+name+'</span>'+costH(COST[key],P)+'<span class="bl">'+(on?'на карте · цена за шаг':'нет на карте · цена за шаг')+(main&&!mv?' · идти некуда':'')+'</span>',"setMode('"+key+"')",main&&can(P,COST[key])&&mv>0,'bbtn'+(ui.mode===key?' sel':''));
-  };
-  const xx=(k,name)=>U[k][m]>=0?btn(name,"unQuit('"+k+"')",main,'gn'):'';
-  const quit=(A.run?xx('r','Отпустить гонца'):'')+(A.war?xx('w','Распустить воина'):'');
-  return h.replace(/<\/div>$/,'<div class="bgrid" style="margin-top:6px">'+(A.run?bb('run','r','Гонец'):'')+(A.war?bb('war','w','Воин'):'')+'</div>'
-    +(quit?'<div class="row" style="margin:6px 0 0">'+quit+'</div>':'')+'</div>');
-};
-const helpHTMLA=helpHTML;
-helpHTML=function(){
-  let h=helpHTMLA();const A=G.add||{};
+  const ok=main&&rzCount(m)>1;
+  x+='<div class="row" style="margin:6px 0 0">'+btn('Снести свою постройку'+(main&&!ok?' (последнюю нельзя)':''),"setMode('raze')",ok,'gn')+'</div>';
+  return h.replace(/<\/div>$/,x+'</div>');
+}
+/* разделы в правилах */
+function adHelpHTML(){
+  const A=G.add||{};let h='';
   if(G.wk)h+='<h3>Дополнение «Защита слабых»</h3><p>Каждые четыре круга (в начале 5-го, 9-го, 13-го…) ангел-хранитель выбирает самого слабого игрока: меньше всего открытых очков, при равенстве — меньше построек, потом — меньше карт на руках, потом — случайно. В свой ближайший ход подзащитный получает случайный ресурс из банка и вместо броска сам выбирает число от 2 до 12, включая семёрку. На выбор 20 секунд, иначе кубики бросятся как обычно. Значок с ангелом справа сверху показывает, кто сейчас самый слабый и на каком ходу будет выбор.</p>';
   if(A.run)h+='<h3>Дополнение «Гонцы»</h3><p>У каждого игрока может быть один гонец. Он выходит на любой угол рядом с твоей постройкой и ходит по одному углу за шаг; и выход, и каждый шаг стоят 1 пшеницу и 1 овцу, шагов за ход — сколько хватит ресурсов. Дороги за ним не остаётся. Там, где стоит гонец, можно построить деревню или храм за обычную цену, если рядом нет других построек, — гонец при этом становится жителем. Гонец не ходит по чужим дорогам, не заходит в постройки и не встаёт рядом с чужим воином, зато может плыть через озёра и океан. Два гонца могут стоять на одном углу: кто первый построился, тот и остался.</p>';
   if(A.war)h+='<h3>Дополнение «Воины»</h3><p>У каждого игрока может быть один воин. Ходит как гонец, но шаг стоит 2 пшеницы и 2 овцы, зато ему открыты чужие дороги. Дошёл до чужой постройки — разрушил её вместе с дорогами хозяина, которые к ней примыкают, и украл у него случайную карту. Игрок, оставшийся без единой постройки, выбывает и становится зрителем: он видит карты остальных. Чужой гонец на том же углу погибает; два воина разных игроков, встретившись, оба погибают. Свой воин стройке не мешает: если к углу подведена дорога или там стоит гонец, деревню или храм можно ставить прямо под ним, и воин остаётся. На углу, где стоит чужой воин, строить нельзя.</p>';
   if(G.pk)h+='<h3>Дополнение «Стартовые приколы»</h3><p>После расстановки каждый по очереди выбирает один бонус (можно одинаковые):</p>'
     +Object.keys(PERK).map(k=>'<div class="dk"><b>'+PERK[k].e+'</b><div>'+PERK[k].n+'<small>'+PERK[k].d+'</small></div></div>').join('');
-  return h;
-};
-const modalHTMLA=modalHTML;
-modalHTML=function(m,P){
-  const md=ui.modal;
-  if(md&&md.type==='wk'&&G.wk){
-    const W=G.wk,now=(G.turns||0)+1,nt=wkNextTurn(),c=wkRank(false);
-    let h='<div class="modal mid" onclick="if(event.target===this)closeModal()"><div class="sheet evs" style="--ec:#9fd0ff"><div class="mea"></div><svg viewBox="0 0 48 48" class="evci eva-rise">'+ANGEL+'</svg><h3 style="color:#9fd0ff">Защита слабых</h3>'
-      +'<div class="evpo">Кто отстал — тому Олимп пошлёт крылатого хранителя:\nон шепнёт костям число и сунет в руку малый дар.\nНе стыдись, что ты последний: и у слабого есть зрители,\nа удача любит тех, кому нужнее её жар.</div><ul class="evru">';
-    if(W.who>=0)h+='<li><b style="color:'+pcl(W.who)+'">'+esc(G.players[W.who].name)+'</b> под защитой: в свой ближайший ход получит случайный ресурс и сам выберет число на кубиках.</li>';
-    else if(c>=0)h+='<li>Сейчас самый слабый — <b style="color:'+pcl(c)+'">'+esc(G.players[c].name)+'</b> (очков '+score(c,false)+', построек и дорог '+wkBuilds(c)+', карт '+tot(G.players[c])+'). До выбора всё ещё может поменяться.</li>';
-    h+='<li>'+(W.who>=0?'Следующий выбор':'Окончательный выбор')+' — в начале хода <b>'+nt+'</b>'+(G.phase==='setup'?'':' (через '+hod(Math.max(1,nt-now))+')')+'.</li>'
-      +'<li>Слабого определяют так: меньше открытых очков → меньше построек → меньше карт на руках → случайно.</li>'
-      +'<li>Выбрать можно любое число от 2 до 12, в том числе семёрку. На выбор 20 секунд.</li></ul>';
-    return h+'<button style="width:100%;margin-top:10px" onclick="closeModal()">Закрыть</button></div></div>';
+  return h+'<h3>Снос своей постройки</h3><p>В свой ход можно бесплатно снести свою деревню, храм или полис (кнопка во вкладке «Стройка»). За деревню или храм получишь 1 случайный ресурс, за полис — 2: дерево, кирпич, овцу или пшеницу. Последнюю постройку снести нельзя. Дороги остаются на месте.</p>';
+}
+/* строки в окне игрока: прикол, юниты; выбывший зритель видит чужие карты */
+function adPlRows(i,m,P){
+  const q=G.players[i],rw=(a,b)=>'<div><span>'+a+'</span><b>'+b+'</b></div>';let x='';
+  if(q.pk&&PERK[q.pk])x+=rw('Стартовый прикол',PERK[q.pk].e+' '+PERK[q.pk].n);
+  if(G.un)x+=rw('Гонец / воин',(G.un.r[i]>=0?'в пути':'нет')+' / '+(G.un.w[i]>=0?'в походе':'нет'));
+  if(P.out&&!q.out&&i!==m){
+    x+=rw('Ресурсы',R.filter(r=>q.res[r]>0).map(r=>chip(r)+'×'+q.res[r]).join(' ')||'пусто');
+    const cs=q.cards.concat(q.fresh);
+    x+=rw('Карты развития',cs.length?cs.map(c=>CN[c]).join(', '):'нет');
   }
-  let h=modalHTMLA(m,P);
-  if(md&&md.type==='pl'&&G.players[md.i]){
-    const i=md.i,q=G.players[i],rw=(a,b)=>'<div><span>'+a+'</span><b>'+b+'</b></div>';let x='';
-    if(q.pk&&PERK[q.pk])x+=rw('Стартовый прикол',PERK[q.pk].e+' '+PERK[q.pk].n);
-    if(G.un)x+=rw('Гонец / воин',(G.un.r[i]>=0?'в пути':'нет')+' / '+(G.un.w[i]>=0?'в походе':'нет'));
-    if(P.out&&!q.out&&i!==m){                     /* зритель видит чужие карты */
-      x+=rw('Ресурсы',R.filter(r=>q.res[r]>0).map(r=>chip(r)+'×'+q.res[r]).join(' ')||'пусто');
-      const cs=q.cards.concat(q.fresh);
-      x+=rw('Карты развития',cs.length?cs.map(c=>CN[c]).join(', '):'нет');
-    }
-    if(x)h=h.replace('</div><p></p>',x+'</div><p></p>');
-  }
-  return h;
-};
+  return x;
+}
 let WKI=null,ADP=null,UNL=null,UFX={id:null,n:0};
 let ADH=false,ADK='';
 function adHide(){ADH=true;render();}
 function adShow(){ADH=false;render();}
+/* значок ангела, окна выбора, человечки на поле, пометки на плашках */
 function adUI(){
   const bw=document.querySelector('#app .bdw'),bd=$('bd');if(!bw||!bd)return;
   const m=me(),P=G.players[m];if(!P)return;
@@ -563,46 +492,6 @@ function adUI(){
   U.fx.forEach(f=>{if(f.n>UFX.n){try{unPlay(f);}catch(e){}}});
   UFX.n=U.n;
 }
-const renderA=render;
-render=function(){
-  renderA();
-  if(G&&scene==='game'){try{adUI();}catch(e){}}
-};
-render();
-/* ===== 7. КИДАЛКИ: в чате выбираешь снаряд, на карте — чужой дом. Раз в минуту, в любой момент ===== */
-const FUN=['💩','🍅','🥚','🌹'],FUN_CD=60000,FUNC={'💩':'#5c2f0c','🍅':'#ff2d2d','🥚':'#ffe600','🌹':'#ff3d9a'};
-let funAt=0,funPick=null,FUNP={id:null,n:0},FUNL=null,FUNH=null;
-function funStep(p,a){
-  const P=G.players[p],to=B.verts[a.v]?G.vo[a.v]:-1,T=G.players[to];
-  if(!P||!T||to===p||FUN.indexOf(a.e)<0)return;
-  if(!G.fun)G.fun={n:0,list:[],at:{}};
-  const F=G.fun;
-  if(!PRED){const now=Date.now();if(now-(F.at[p]||0)<FUN_CD-5000)return;F.at[p]=now;}
-  F.n++;F.list.push({n:F.n,p:p,to:to,e:a.e,v:a.v});if(F.list.length>6)F.list.shift();
-  log(P.name+' кидает '+a.e+' в дом игрока '+T.name,p);
-}
-const stepF=step;
-step=function(p,a){if(a.t==='fun'){funStep(p,a);return;}stepF(p,a);};
-const funWait=()=>FUN_CD-(Date.now()-funAt);
-/* шаг 1: выбрали снаряд в чате */
-function funChoose(e){
-  if(!G||G.phase==='over')return;
-  const w=funWait();
-  if(w>0)return toast('Кидаться можно раз в минуту — ещё '+Math.ceil(w/1000)+' с','note',1800);
-  const m=me();
-  if(!G.vo.some(o=>o>=0&&o!==m))return toast('На карте нет чужих домов','note');
-  funPick=e;ui.modal=null;ui.pop=false;ui.tab=null;
-  if(ui.chatOpen)closeChat();
-  render();
-}
-/* шаг 2: нажали на дом */
-function funHit(v){
-  const e=funPick;funPick=null;
-  if(!e||!G||G.phase==='over'||funWait()>0){render();return;}
-  funAt=Date.now();
-  act({t:'fun',e:e,v:v});
-}
-function funCancel(){funPick=null;render();}
 function funPlay(f){
   const V=B.verts[f.v];if(!V)return;
   const own=[],col=FUNC[f.e]||'#fff',up=5,ring=pcl(f.to);let ox=view.x,oy=view.y+VB.h/view.k/2;
@@ -621,9 +510,9 @@ function funPlay(f){
   const pl=$('pl'+f.to);
   if(pl&&pl.animate)pl.animate([{transform:'none'},{transform:'translate(-4px,2px)'},{transform:'translate(4px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'none'}],{duration:350,delay:850});
 }
+/* подсветка чужих домов, пока выбираем цель, и показ новых бросков */
 function funUI(){
   const bw=document.querySelector('#app .bdw'),bd=$('bd');if(!bw||!bd)return;
-  /* подсветка чужих домов и подсказка, пока выбираем цель */
   let L=$('lyFun'),hint=$('funAsk');
   if(!L){L=document.createElementNS(NS,'g');L.id='lyFun';bd.insertBefore(L,$('lyFx'));FUNL=null;}
   if(!hint){hint=document.createElement('div');hint.id='funAsk';bw.appendChild(hint);FUNH=null;}
@@ -636,7 +525,6 @@ function funUI(){
   }
   if(h!==FUNL){FUNL=h;L.innerHTML=h;}
   if(a!==FUNH){FUNH=a;hint.innerHTML=a;}
-  /* показываем новые броски */
   const F=G.fun;if(!F){FUNP={id:G.id,n:0};return;}
   if(FUNP.id!==G.id)FUNP={id:G.id,n:F.n};
   if(F.n<FUNP.n)FUNP.n=F.n;
@@ -651,55 +539,3 @@ function funRow(){
     +FUN.map(e=>'<button onclick="funChoose(\''+e+'\')" style="font-size:18px">'+e+'</button>').join('')+'</div>';
 }
 (function(){const q=$('quick');if(q&&!$('funRow')){const d=document.createElement('div');d.id='funRow';q.parentNode.insertBefore(d,q.nextSibling);}})();
-const openChatF=openChat;
-openChat=function(){openChatF();funRow();};
-const renderF=render;
-render=function(){
-  renderF();
-  if(G&&scene==='game'){try{funUI();}catch(e){}}
-};
-render();
-/* ===== 8. СНОС СВОЕЙ ПОСТРОЙКИ: бесплатно, взамен 1 случайный ресурс (за полис — 2) ===== */
-COST.raze={};
-MODE_ASK.raze='какую свою постройку снести?';
-const rzCount=p=>{let n=0;G.vo.forEach(o=>{if(o===p)n++;});return n;};
-function rzStep(p,a){
-  const P=G.players[p],v=a.v;
-  if(!P||P.out||p!==G.cur||G.phase!=='main'||!B.verts[v]||G.vo[v]!==p||rzCount(p)<2)return;
-  const lv=G.vl[v],tm=isT(v),g=zero();
-  G.vo[v]=-1;G.vl[v]=0;if(G.tm)delete G.tm[v];
-  if(G.un)unFx({t:'raze',v:v,c:P.c,l:lv,tm:tm?1:0});
-  if(!PRED)for(let i=0;i<lv;i++){
-    const pool=['t','b','s','w'].filter(r=>bankLeft(r)>0);
-    if(pool.length){const r=pick(pool);P.res[r]++;g[r]++;}
-  }
-  log(P.name+' сносит '+(tm?'свой храм':lv===2?'свой полис':'свою деревню')+(sumR(g)?' и получает '+fmtT(g):''),p);
-}
-const stepZ=step;
-step=function(p,a){if(a.t==='raze'){rzStep(p,a);return;}stepZ(p,a);};
-const pcsLeftZ=pcsLeft;
-pcsLeft=function(p,k){return k==='raze'?rzCount(p)-1:pcsLeftZ(p,k);};
-/* нажали на свою постройку: переспрашиваем, чтобы случайный тык ничего не сломал */
-function tapRz(v){
-  const lv=G.vl[v],what=isT(v)?'храм':lv===2?'полис':'деревню';
-  if(!confirm('Снести '+what+'? Взамен получишь '+(lv===2?'2 случайных ресурса':'1 случайный ресурс')+' (дерево, кирпич, овца или пшеница). Вернуть постройку будет нельзя.'))return;
-  ui.mode=null;act({t:'raze',v:v});
-}
-const tapHTMLZ=tapHTML;
-tapHTML=function(m,my){
-  let h=tapHTMLZ(m,my);
-  if(my&&G.phase==='main'&&ui.mode==='raze')G.vo.forEach((o,v)=>{
-    if(o!==m)return;const V=B.verts[v];
-    h+='<circle cx="'+V.x+'" cy="'+V.y+'" r="24" class="spot foe" onclick="tapRz('+v+')"/>';
-  });
-  return h;
-};
-const buildPanelZ=buildPanel;
-buildPanel=function(m,P,main,ups){
-  const ok=main&&rzCount(m)>1;
-  return buildPanelZ(m,P,main,ups).replace(/<\/div>$/,'<div class="row" style="margin:6px 0 0">'
-    +btn('Снести свою постройку'+(main&&!ok?' (последнюю нельзя)':''),"setMode('raze')",ok,'gn')+'</div></div>');
-};
-const helpHTMLZ=helpHTML;
-helpHTML=function(){return helpHTMLZ()+'<h3>Снос своей постройки</h3><p>В свой ход можно бесплатно снести свою деревню, храм или полис (кнопка во вкладке «Стройка»). За деревню или храм получишь 1 случайный ресурс, за полис — 2: дерево, кирпич, овцу или пшеницу. Последнюю постройку снести нельзя. Дороги остаются на месте.</p>';};
-render();
