@@ -12,26 +12,31 @@
   .bk5 .tabs button{font-size:9.5px;padding-left:1px;padding-right:1px;min-width:0}
   .tback{position:sticky;top:0;z-index:2;flex:none;padding:4px 0;width:100%}
   .tback button{width:100%}
-  .ltabs{display:inline-flex;gap:4px;margin:0 6px}
-  .ltabs button{min-height:30px;font-size:11px;padding:3px 8px}
-  .ltabs button.on{background:#eef3f8;color:#0b1d2d}
-  .bkslots{display:flex;gap:6px;margin:8px 0}
-  .bkslots button{flex:1;min-height:46px;border:1.5px dashed rgba(255,255,255,.25)}
-  .bkslots button.full{border:1.5px solid var(--gold);opacity:1}
-  .bkslots .ic{width:26px;height:26px}
-  .bkr{display:grid;grid-template-columns:1fr 46px 46px 34px 46px;gap:6px;align-items:center;margin:5px 0}
-  .bkr>span{display:flex;align-items:center;gap:6px;font-size:13px}
-  .bkr .ic{width:22px;height:22px}
-  .bkr>b,.bkr>i{text-align:center;font-style:normal;font-size:16px}
-  .bkr.hd{font-size:11px;color:var(--mut)}
-  .bkr.hd>i{font-size:11px}
-  .bkr button{font-size:22px;min-height:42px}
-  .bkl{display:flex;gap:6px;margin:8px 0}
-  .bkl button{flex:1;min-height:46px}
-  .bkl button.on{outline:2px solid var(--gold)}
-  .bkl .ic{width:24px;height:24px}
+
+  /* вкладки журнала */
+  #logp .phd{top:-7px}
+  .phd .ltabs{display:flex;flex:none;gap:6px;margin:0 6px}
+  .phd .ltabs button{width:auto;flex:none;min-height:32px;padding:0 9px;font-size:11.5px;white-space:nowrap}
+  .phd .ltabs button.on{background:#eef3f8;color:#0b1d2d}
+
+  /* окно банка: всё только внутри .sheet, чтобы не задеть верхнюю панель */
+  .sheet .bkslots{display:flex;gap:6px;margin:8px 0}
+  .sheet .bkslots button{flex:1;min-height:46px;border:1.5px dashed rgba(255,255,255,.25)}
+  .sheet .bkslots button.full{border:1.5px solid var(--gold);opacity:1}
+  .sheet .bkslots .ic{width:26px;height:26px}
+  .sheet .bkr{display:grid;grid-template-columns:1fr 46px 46px 34px 46px;gap:6px;align-items:center;margin:5px 0;padding:0;background:none;color:inherit;border-radius:0}
+  .sheet .bkr>span{display:flex;align-items:center;gap:6px;font-size:13px}
+  .sheet .bkr .ic{width:22px;height:22px}
+  .sheet .bkr>b,.sheet .bkr>i{text-align:center;font-style:normal;font-size:16px}
+  .sheet .bkr.hd{font-size:11px;color:var(--mut)}
+  .sheet .bkr.hd>span,.sheet .bkr.hd>i{font-size:10px}
+  .sheet .bkr button{font-size:22px;min-height:42px}
+  .sheet .bkl{display:flex;gap:6px;margin:8px 0}
+  .sheet .bkl button{flex:1;min-height:46px}
+  .sheet .bkl button.on{outline:2px solid var(--gold)}
+  .sheet .bkl .ic{width:24px;height:24px}
+  .sheet .bkbig{width:100%;margin:4px 0}
   .bknote{font-size:12px;color:var(--mut);margin:6px 0;line-height:1.35}
-  .bkbig{width:100%;margin:4px 0}
   .incrow small{display:block;color:var(--mut);font-size:11px}
   `;
   document.head.appendChild(s);
